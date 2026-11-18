@@ -63,6 +63,7 @@ public:
     void exeOpenKeyboardArchipelagoPort();
     void exeOpenKeyboardArchipelagoSlotName();
     void exeOpenKeyboardArchipelagoPassword();
+    void exeArchipelagoConnect();
     void exeGenerate();
     void exeActivateSlot();
     // Guest join mode's counterpart to exeGenerate(): instead of running the
@@ -155,9 +156,9 @@ private:
     };
 
 #if SMOR_FEATURE_CHAOS_ANY
-    static constexpr s32 kPageCount = 16; // number of logical settings pages
+    static constexpr s32 kPageCount = 17; // number of logical settings pages
 #else
-    static constexpr s32 kPageCount = 15; // number of logical settings pages
+    static constexpr s32 kPageCount = 16; // number of logical settings pages
 #endif
     // Logical index of the run-mode-specific page. It sits right after Main
     // Settings (where the Run Mode is chosen) and is skipped entirely by L/R
@@ -1216,6 +1217,7 @@ namespace {
     NERVE_IMPL(StageSceneStateFileSelect, OpenKeyboardArchipelagoPort)
     NERVE_IMPL(StageSceneStateFileSelect, OpenKeyboardArchipelagoSlotName)
     NERVE_IMPL(StageSceneStateFileSelect, OpenKeyboardArchipelagoPassword)
+    NERVE_IMPL(StageSceneStateFileSelect, ArchipelagoConnect)
     NERVE_IMPL(StageSceneStateFileSelect, Generate)
     NERVE_IMPL(StageSceneStateFileSelect, JoinRoom)
     NERVE_IMPL(StageSceneStateFileSelect, ActivateSlot)
@@ -1226,5 +1228,10 @@ namespace {
         OpenKeyboardAdvancedValue,
         OpenKeyboardMedalAvailable,
         OpenKeyboardMedalRequired, OpenKeyboardPresetName, OpenKeyboardTrackerRoomCode,
-        Generate, JoinRoom, ActivateSlot)
+        Generate, JoinRoom, ActivateSlot,
+        OpenKeyboardArchipelagoHostName,
+        OpenKeyboardArchipelagoPort,
+        OpenKeyboardArchipelagoSlotName,
+        OpenKeyboardArchipelagoPassword,
+        ArchipelagoConnect)
 } // namespace

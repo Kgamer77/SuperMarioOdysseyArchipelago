@@ -14,6 +14,10 @@
 
 using namespace Archipelago;
 
+void Archipelago::setArchipelagoActive(bool value) {
+    sArchipelagoActive = value;
+}
+
 void Archipelago::startArchipelago() {
     initArchipelago();
     // sead::FixedSafeString<128> connectInfo = sead::FixedSafeString<128>();

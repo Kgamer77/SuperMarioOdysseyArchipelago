@@ -288,6 +288,7 @@ namespace Archipelago {
 
     // Functions
     // ===== Arcipelago Setters / Getters =====
+    void setArchipelagoActive(bool value);
     inline bool isArchipelagoActive() {
         return sArchipelagoActive;
     };

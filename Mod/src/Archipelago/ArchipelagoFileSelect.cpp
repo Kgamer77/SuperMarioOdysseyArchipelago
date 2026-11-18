@@ -10,6 +10,7 @@
 #include "al/Library/Nerve/NerveUtil.h"
 
 #include "../audio/CustomBgmManager.h"
+#include "Archipelago/Archipelago.h"
 #include "EntranceDB.h"
 #include "Multiplayer/MpDebugLog.h"
 #include "Multiplayer/RoomSnapshot.h"
@@ -61,3 +62,173 @@
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
+
+void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoHostName() {
+    if (al::isFirstStep(this)) {
+        if (mCurrentList)
+            mCurrentList->deactivate();
+
+        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_HOSTNAME_LABEL);
+        // The system keyboard still highlights each key as it's pressed -
+        // that's OS-level overlay behavior no KeyboardConfig flag can turn
+        // off, so masking the result can't hide the keypresses themselves.
+        //
+        // Kept in sync with the identical string in StageSceneStateModConfig's
+        // exeOpenKeyboardTrackerField - this is the second, separate call site
+        // for the same "Tracker Room Code" keyboard (file-select wizard vs.
+        // pause menu). The long Streamer Mode variant here is what actually
+        // triggered the SetGuideText/AbortImpl crash (confirmed via
+        // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
+        // where the pause-menu copy had already been shortened) - fixing only
+        // the other copy earlier missed this one entirely.
+        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
+                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
+                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+
+        mKeyboard->openKeyboard(Archipelago::getHost(), [](nn::swkbd::KeyboardConfig& config) {
+            config.keyboardMode = nn::swkbd::KeyboardMode::ModeASCII;
+            config.textMaxLength = Archipelago::kArchipelagoNameSize;
+            config.textMinLength = 1;
+            config.isUseUtf8 = true;
+            config.inputFormMode = nn::swkbd::InputFormMode::OneLine;
+            config.passwordMode = nn::swkbd::PasswordMode::Show;
+        });
+
+        while (!mKeyboard->isDone())
+            nn::os::YieldThread();
+
+        if (!mKeyboard->isCancelled())
+            Archipelago::setHostName(mKeyboard->getResult());
+
+        refreshPage();
+        al::setNerve(this, &NrvStageSceneStateFileSelect.NewSaveSettings);
+    }
+}
+
+void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPort() {
+    if (al::isFirstStep(this)) {
+        if (mCurrentList)
+            mCurrentList->deactivate();
+
+        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_PORT_LABEL);
+        // The system keyboard still highlights each key as it's pressed -
+        // that's OS-level overlay behavior no KeyboardConfig flag can turn
+        // off, so masking the result can't hide the keypresses themselves.
+        //
+        // Kept in sync with the identical string in StageSceneStateModConfig's
+        // exeOpenKeyboardTrackerField - this is the second, separate call site
+        // for the same "Tracker Room Code" keyboard (file-select wizard vs.
+        // pause menu). The long Streamer Mode variant here is what actually
+        // triggered the SetGuideText/AbortImpl crash (confirmed via
+        // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
+        // where the pause-menu copy had already been shortened) - fixing only
+        // the other copy earlier missed this one entirely.
+        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
+                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
+                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+
+        mKeyboard->openKeyboard(std::to_string(Archipelago::getPort()).c_str(), [](nn::swkbd::KeyboardConfig& config) {
+            config.keyboardMode = nn::swkbd::KeyboardMode::ModeNumeric;
+            config.textMaxLength = Archipelago::kArchipelagoMaxPortDigits;
+            config.textMinLength = 1;
+            config.isUseUtf8 = true;
+            config.inputFormMode = nn::swkbd::InputFormMode::OneLine;
+        });
+
+        while (!mKeyboard->isDone())
+            nn::os::YieldThread();
+
+        if (!mKeyboard->isCancelled())
+            Archipelago::setPort(atoi(mKeyboard->getResult()));
+
+        refreshPage();
+        al::setNerve(this, &NrvStageSceneStateFileSelect.NewSaveSettings);
+    }
+}
+
+void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoSlotName() {
+    if (al::isFirstStep(this)) {
+        if (mCurrentList)
+            mCurrentList->deactivate();
+
+        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_SLOT_LABEL);
+        // The system keyboard still highlights each key as it's pressed -
+        // that's OS-level overlay behavior no KeyboardConfig flag can turn
+        // off, so masking the result can't hide the keypresses themselves.
+        //
+        // Kept in sync with the identical string in StageSceneStateModConfig's
+        // exeOpenKeyboardTrackerField - this is the second, separate call site
+        // for the same "Tracker Room Code" keyboard (file-select wizard vs.
+        // pause menu). The long Streamer Mode variant here is what actually
+        // triggered the SetGuideText/AbortImpl crash (confirmed via
+        // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
+        // where the pause-menu copy had already been shortened) - fixing only
+        // the other copy earlier missed this one entirely.
+        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
+                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
+                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+
+        mKeyboard->openKeyboard(Archipelago::getSlot(), [](nn::swkbd::KeyboardConfig& config) {
+            config.keyboardMode = nn::swkbd::KeyboardMode::ModeASCII;
+            config.textMaxLength = Archipelago::kArchipelagoNameSize;
+            config.textMinLength = 1;
+            config.isUseUtf8 = true;
+            config.inputFormMode = nn::swkbd::InputFormMode::OneLine;
+            config.passwordMode = nn::swkbd::PasswordMode::Show;
+        });
+
+        while (!mKeyboard->isDone())
+            nn::os::YieldThread();
+
+        if (!mKeyboard->isCancelled())
+            Archipelago::setSlot(mKeyboard->getResult());
+
+        refreshPage();
+        al::setNerve(this, &NrvStageSceneStateFileSelect.NewSaveSettings);
+    }
+}
+
+void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPassword() {
+    if (al::isFirstStep(this)) {
+        if (mCurrentList)
+            mCurrentList->deactivate();
+
+        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_PASSWORD_LABEL);
+        // The system keyboard still highlights each key as it's pressed -
+        // that's OS-level overlay behavior no KeyboardConfig flag can turn
+        // off, so masking the result can't hide the keypresses themselves.
+        //
+        // Kept in sync with the identical string in StageSceneStateModConfig's
+        // exeOpenKeyboardTrackerField - this is the second, separate call site
+        // for the same "Tracker Room Code" keyboard (file-select wizard vs.
+        // pause menu). The long Streamer Mode variant here is what actually
+        // triggered the SetGuideText/AbortImpl crash (confirmed via
+        // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
+        // where the pause-menu copy had already been shortened) - fixing only
+        // the other copy earlier missed this one entirely.
+        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
+                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
+                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+
+        mKeyboard->openKeyboard(Archipelago::getPassword(), [](nn::swkbd::KeyboardConfig& config) {
+            config.keyboardMode = nn::swkbd::KeyboardMode::ModeASCII;
+            config.textMaxLength = Archipelago::kArchipelagoNameSize;
+            config.textMinLength = 0;
+            config.isUseUtf8 = true;
+            config.inputFormMode = nn::swkbd::InputFormMode::OneLine;
+            config.passwordMode = nn::swkbd::PasswordMode::Hide;
+        });
+
+        while (!mKeyboard->isDone())
+            nn::os::YieldThread();
+
+        if (!mKeyboard->isCancelled())
+            Archipelago::setPassword(mKeyboard->getResult());
+
+        refreshPage();
+        al::setNerve(this, &NrvStageSceneStateFileSelect.NewSaveSettings);
+    }
+}
+
+void StageSceneStateFileSelect::exeArchipelagoConnect() {
+}

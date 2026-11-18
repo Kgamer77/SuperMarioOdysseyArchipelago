@@ -1,5 +1,6 @@
 #include "Randomizer/PauseMenuHooks.h"
 
+#include "Archipelago/Archipelago.h"
 #include "Multiplayer/MpDebugLog.h"
 #include "Multiplayer/main.hpp"
 #include "Multiplayer/server/Client.hpp"
@@ -385,6 +386,7 @@ namespace PauseMenuHooks {
                     sTitleStartPendingFrames = 0;
                     switch (sTitleSelectedRow) {
                     case cTitleRowMp: {
+                        Archipelago::setArchipelagoActive(false);
                         // Route through the EXISTING FileSelect nerve rather
                         // than a brand-new custom one. A dedicated third
                         // custom nerve (RoomCodeKeyboard) was tried first and
@@ -431,11 +433,13 @@ namespace PauseMenuHooks {
 
                     case cTitleRowAp: {
                         StageSceneStateModConfig::requestArchipelagoPageOnAppear();
+                        Archipelago::setArchipelagoActive(true);
                         al::setNerve(menu, &NrvStageSceneStatePauseMenu.FileSelect);
                         break;
                     }
 
                     default: {
+                        Archipelago::setArchipelagoActive(false);
                         // Randomize! always means single-player, even if a
                         // previous visit to this same title session left the
                         // category on Multiplayer (backed out of MP file-

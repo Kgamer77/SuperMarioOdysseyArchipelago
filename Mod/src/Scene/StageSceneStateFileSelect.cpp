@@ -10,6 +10,7 @@
 #include "al/Library/Nerve/NerveUtil.h"
 
 #include "../audio/CustomBgmManager.h"
+#include "Archipelago/Archipelago.h"
 #include "EntranceDB.h"
 #include "Multiplayer/MpDebugLog.h"
 #include "Multiplayer/RoomSnapshot.h"
@@ -2158,7 +2159,7 @@ const StageSceneStateFileSelect::PageDef StageSceneStateFileSelect::sPages[] = {
     // Seed - the room's settings have to be set before the seed that records
     // them is made.
     PAGE_DEF(MenuText::PAGE_MULTIPLAYER, sMultiplayerOptions),
-    // PAGE_DEF(MenuText::PAGE_ARCHIPELAGO, sArchipelagoOptions),
+    PAGE_DEF(MenuText::PAGE_ARCHIPELAGO, sArchipelagoOptions),
     PAGE_DEF(MenuText::PAGE_SUMMARY, sSummaryOptions),
 };
 
@@ -4499,10 +4500,17 @@ void StageSceneStateFileSelect::enterPage(s32 pageIndex) {
 // D-pad for column switching and reaches this from L/R only.
 void StageSceneStateFileSelect::changePage(s32 delta) {
     s32 idx = mCurrentPage + delta;
-    if (idx < 0)
-        idx = 0;
-    if (idx >= kPageCount)
-        idx = kPageCount - 1;
+    if (Archipelago::isArchipelagoActive()) {
+        // Force Archipelago Page only when Archipelago is active
+        if (idx != 14)
+            idx = 14;
+
+    } else {
+        if (idx < 0)
+            idx = 0;
+        if (idx >= kPageCount)
+            idx = kPageCount - 1;
+    }
     idx = findVisiblePage(idx, delta < 0 ? -1 : 1);
     if (idx == mCurrentPage)
         return;
@@ -4721,6 +4729,31 @@ void StageSceneStateFileSelect::onDecideOption(const OptionDef& opt) {
             mJoinFailureIsUpload = false;
             showInfoBox(false);
             startMenu(MENU_GENERATE_PROGRESS, &NrvStageSceneStateFileSelect.JoinRoom, true);
+            return;
+        }
+        if (opt.id == OPT_ARCHIPELAGO_HOSTNAME) {
+            al::setNerve(this, &NrvStageSceneStateFileSelect.OpenKeyboardArchipelagoHostName);
+
+            return;
+        }
+        if (opt.id == OPT_ARCHIPELAGO_PORT) {
+            al::setNerve(this, &NrvStageSceneStateFileSelect.OpenKeyboardArchipelagoPort);
+
+            return;
+        }
+        if (opt.id == OPT_ARCHIPELAGO_SLOTNAME) {
+            al::setNerve(this, &NrvStageSceneStateFileSelect.OpenKeyboardArchipelagoSlotName);
+
+            return;
+        }
+        if (opt.id == OPT_ARCHIPELAGO_PASSWORD) {
+            al::setNerve(this, &NrvStageSceneStateFileSelect.OpenKeyboardArchipelagoPassword);
+
+            return;
+        }
+        if (opt.id == OPT_ARCHIPELAGO_CONNECT) {
+            al::setNerve(this, &NrvStageSceneStateFileSelect.ArchipelagoConnect);
+
             return;
         }
         activateInput();
@@ -7494,6 +7527,13 @@ void StageSceneStateFileSelect::exeSlotList() {
             enterPage(0);
             MpDebugLog::write("FileSelect: host entered page %d (of %d visible)",
                 mCurrentPage, visiblePageCount());
+            return;
+        }
+
+        if (Archipelago::isArchipelagoActive()) {
+            mSelectedSlot = mCurrentList->mCurSelected + 1;
+            // Enter on Archipelago page
+            enterPage(14);
             return;
         }
     }
