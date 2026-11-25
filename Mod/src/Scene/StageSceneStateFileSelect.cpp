@@ -4458,6 +4458,19 @@ void StageSceneStateFileSelect::refreshPage() {
         else if (o.id == OPT_TRACKER_ROOM_CODE)
             setRow(mMsgList[MENU_SETTINGS]->mBuffer[row], MenuText::ROW_ROOM_CODE_FORMAT,
                 TrackerBridge::getRoomCodeDisplayText());
+        // Archipelago menu label
+        else if (o.id == OPT_ARCHIPELAGO_HOSTNAME)
+            setRow(mMsgList[MENU_SETTINGS]->mBuffer[row], MenuText::ARCHIPELAGO_HOSTNAME_FORMAT,
+                Archipelago::getHost());
+        else if (o.id == OPT_ARCHIPELAGO_PORT)
+            setRow(mMsgList[MENU_SETTINGS]->mBuffer[row], MenuText::ARCHIPELAGO_PORT_FORMAT,
+                Archipelago::getPort());
+        else if (o.id == OPT_ARCHIPELAGO_SLOTNAME)
+            setRow(mMsgList[MENU_SETTINGS]->mBuffer[row], MenuText::ARCHIPELAGO_SLOTNAME_FORMAT,
+                Archipelago::getSlot());
+        else if (o.id == OPT_ARCHIPELAGO_CONNECT)
+            setRow(mMsgList[MENU_SETTINGS]->mBuffer[row], MenuText::ARCHIPELAGO_CONNECT_FORMAT,
+                Archipelago::isConnected() ? "ing..." : "");
         // Everything else takes its label verbatim, exactly as loadPage() does.
         // This used to name the two kingdom-target row families instead, so any
         // other row whose label is rebuilt per frame - every numeric row on a

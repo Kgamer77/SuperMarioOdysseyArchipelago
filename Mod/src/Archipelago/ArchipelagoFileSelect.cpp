@@ -68,7 +68,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoHostName() {
         if (mCurrentList)
             mCurrentList->deactivate();
 
-        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_HOSTNAME_LABEL);
+        mKeyboard->setHeaderText(MenuText::ARCHIPELAGO_HOSTNAME_HEADER);
         // The system keyboard still highlights each key as it's pressed -
         // that's OS-level overlay behavior no KeyboardConfig flag can turn
         // off, so masking the result can't hide the keypresses themselves.
@@ -81,9 +81,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoHostName() {
         // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
         // where the pause-menu copy had already been shortened) - fixing only
         // the other copy earlier missed this one entirely.
-        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
-                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
-                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+        mKeyboard->setSubText(MenuText::DESC_ARCHIPELAGO_HOSTNAME_LABEL);
 
         mKeyboard->openKeyboard(Archipelago::getHost(), [](nn::swkbd::KeyboardConfig& config) {
             config.keyboardMode = nn::swkbd::KeyboardMode::ModeASCII;
@@ -110,7 +108,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPort() {
         if (mCurrentList)
             mCurrentList->deactivate();
 
-        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_PORT_LABEL);
+        mKeyboard->setHeaderText(MenuText::ARCHIPELAGO_PORT_HEADER);
         // The system keyboard still highlights each key as it's pressed -
         // that's OS-level overlay behavior no KeyboardConfig flag can turn
         // off, so masking the result can't hide the keypresses themselves.
@@ -123,9 +121,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPort() {
         // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
         // where the pause-menu copy had already been shortened) - fixing only
         // the other copy earlier missed this one entirely.
-        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
-                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
-                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+        mKeyboard->setSubText(MenuText::DESC_ARCHIPELAGO_PORT_LABEL);
 
         mKeyboard->openKeyboard(std::to_string(Archipelago::getPort()).c_str(), [](nn::swkbd::KeyboardConfig& config) {
             config.keyboardMode = nn::swkbd::KeyboardMode::ModeNumeric;
@@ -151,7 +147,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoSlotName() {
         if (mCurrentList)
             mCurrentList->deactivate();
 
-        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_SLOT_LABEL);
+        mKeyboard->setHeaderText(MenuText::ARCHIPELAGO_SLOTNAME_HEADER);
         // The system keyboard still highlights each key as it's pressed -
         // that's OS-level overlay behavior no KeyboardConfig flag can turn
         // off, so masking the result can't hide the keypresses themselves.
@@ -164,9 +160,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoSlotName() {
         // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
         // where the pause-menu copy had already been shortened) - fixing only
         // the other copy earlier missed this one entirely.
-        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
-                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
-                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+        mKeyboard->setSubText(MenuText::DESC_ARCHIPELAGO_SLOT_LABEL);
 
         mKeyboard->openKeyboard(Archipelago::getSlot(), [](nn::swkbd::KeyboardConfig& config) {
             config.keyboardMode = nn::swkbd::KeyboardMode::ModeASCII;
@@ -193,7 +187,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPassword() {
         if (mCurrentList)
             mCurrentList->deactivate();
 
-        mKeyboard->setHeaderText(MenuText::DESC_ARCHIPELAGO_PASSWORD_LABEL);
+        mKeyboard->setHeaderText(MenuText::ARCHIPELAGO_PASSWORD_HEADER);
         // The system keyboard still highlights each key as it's pressed -
         // that's OS-level overlay behavior no KeyboardConfig flag can turn
         // off, so masking the result can't hide the keypresses themselves.
@@ -206,9 +200,7 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPassword() {
         // mp_debug.log: SetSubTextUtf8 len=162, the old string, on a build
         // where the pause-menu copy had already been shortened) - fixing only
         // the other copy earlier missed this one entirely.
-        mKeyboard->setSubText(Randomizer::isStreamerModeEnabled()
-                ? MenuText::KEYBOARD_TRACKER_ROOM_CODE_STREAMER_SUBTEXT
-                : MenuText::KEYBOARD_TRACKER_ROOM_CODE_SUBTEXT);
+        mKeyboard->setSubText(MenuText::DESC_ARCHIPELAGO_PASSWORD_LABEL);
 
         mKeyboard->openKeyboard(Archipelago::getPassword(), [](nn::swkbd::KeyboardConfig& config) {
             config.keyboardMode = nn::swkbd::KeyboardMode::ModeASCII;
@@ -231,4 +223,13 @@ void StageSceneStateFileSelect::exeOpenKeyboardArchipelagoPassword() {
 }
 
 void StageSceneStateFileSelect::exeArchipelagoConnect() {
+    if (al::isFirstStep(this)) {
+        if (mCurrentList)
+            mCurrentList->deactivate();
+
+        Archipelago::startArchipelago();
+
+        refreshPage();
+        al::setNerve(this, &NrvStageSceneStateFileSelect.NewSaveSettings);
+    }
 }

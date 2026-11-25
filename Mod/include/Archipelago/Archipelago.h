@@ -111,6 +111,7 @@ namespace Archipelago {
     // Constants
     static constexpr int kArchipelagoNameSize = 0x40;
     static constexpr int kArchipelagoSeedSize = 20;
+    static constexpr const char* kArchipelagoDefaultHost = "archipelago.gg";
     static constexpr u8 kArchipelagoMaxPortDigits = 5;
     static constexpr ushort kArchipelagoDefaultPort = 38281;
     static constexpr const char* kArchipelagoGame = "Super Mario Odyssey";
@@ -120,12 +121,12 @@ namespace Archipelago {
 
     // Underlying Archielago Info
     // Separate IP for Archipelago Client
-    static sead::FixedSafeString<kArchipelagoNameSize> sApClientIP;
-    static sead::FixedSafeString<kArchipelagoNameSize> sHostName;
+    static sead::FixedSafeString<kArchipelagoNameSize> sApClientIP = sead::FixedSafeString<kArchipelagoNameSize>(kArchipelagoDefaultHost);
+    static sead::FixedSafeString<kArchipelagoNameSize> sHostName = sead::FixedSafeString<kArchipelagoNameSize>();
     static u16 sArchipelagoPort = kArchipelagoDefaultPort;
-    static sead::FixedSafeString<kArchipelagoNameSize> sSlotName;
-    static sead::FixedSafeString<kArchipelagoNameSize> sPassword;
-    static sead::FixedSafeString<kArchipelagoSeedSize> sSeedName;
+    static sead::FixedSafeString<kArchipelagoNameSize> sSlotName = sead::FixedSafeString<kArchipelagoNameSize>();
+    static sead::FixedSafeString<kArchipelagoNameSize> sPassword = sead::FixedSafeString<kArchipelagoNameSize>();
+    static sead::FixedSafeString<kArchipelagoSeedSize> sSeedName = sead::FixedSafeString<kArchipelagoSeedSize>();
 
     static vector<int> sCheckedLocations;
 

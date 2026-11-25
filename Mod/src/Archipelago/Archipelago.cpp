@@ -109,11 +109,11 @@ void Archipelago::initScene(al::ActorInitInfo* initInfo, al::Scene* scene) {
     AP_SendLocationScouts(locations, 0);
 }
 
-bool isConnected() {
+bool Archipelago::isConnected() {
     return AP_GetConnectionStatus() == AP_ConnectionStatus::Connected;
 }
 
-bool isRefused() {
+bool Archipelago::isRefused() {
     return AP_GetConnectionStatus() == AP_ConnectionStatus::ConnectionRefused;
 };
 

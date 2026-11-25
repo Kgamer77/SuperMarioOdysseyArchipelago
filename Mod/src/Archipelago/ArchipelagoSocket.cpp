@@ -1,5 +1,6 @@
 #include "Archipelago/ArchipelagoSocket.h"
 
+#include "Archipelago/ArchipelagoClient.hpp"
 #include "Library/Base/StringUtil.h"
 #include "Scene/StageScene.h"
 #include "Sequence/HakoniwaSequence.h"
@@ -29,8 +30,12 @@ namespace ArchipelagoSocket {
         sArchipelagoSocketHeap = sead::ExpHeap::create(
             kArchipelagoSocketHeapSize, "ArchipelagoSocketHeap", al::getStationedHeap(), sizeof(void*),
             sead::Heap::cHeapDirection_Forward, true);
-        if (sArchipelagoSocketHeap)
+        if (sArchipelagoSocketHeap) {
             al::addNamedHeap(sArchipelagoSocketHeap, "ArchipelagoSocketHeap");
+            // initalize ArchipelagoClient.
+            // should probably move this later.
+            ArchipelagoClient::createInstance(sArchipelagoSocketHeap);
+        }
     }
 
     void init() {

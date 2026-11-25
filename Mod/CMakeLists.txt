@@ -115,11 +115,14 @@ file(GLOB_RECURSE SOURCES_CJSON ${PROJECT_SOURCE_DIR}/lib/cJSON/*.c)
 # file(GLOB_RECURSE SOURCES_ZLIB ${PROJECT_SOURCE_DIR}/lib/APCpp/zlib/*.c)
 set(SOURCES_ZLIB 
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/inflate.c
+${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/inffast.c
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/compress.c
+${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/uncompr.c
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/deflate.c
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/zutil.c
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/crc32.c
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/trees.c
+${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/inftrees.c
 ${PROJECT_SOURCE_DIR}/lib/APCppNX/zlib/adler32.c
 )
 
