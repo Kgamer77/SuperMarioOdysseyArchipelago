@@ -111,7 +111,7 @@ namespace Archipelago {
     // Constants
     static constexpr int kArchipelagoNameSize = 0x40;
     static constexpr int kArchipelagoSeedSize = 20;
-    static constexpr const char* kArchipelagoDefaultHost = "archipelago.gg";
+    static constexpr const char* kArchipelagoDefaultHost = "localhost"; // 192.168.1.186
     static constexpr u8 kArchipelagoMaxPortDigits = 5;
     static constexpr ushort kArchipelagoDefaultPort = 38281;
     static constexpr const char* kArchipelagoGame = "Super Mario Odyssey";
@@ -121,7 +121,7 @@ namespace Archipelago {
 
     // Underlying Archielago Info
     // Separate IP for Archipelago Client
-    static sead::FixedSafeString<kArchipelagoNameSize> sApClientIP = sead::FixedSafeString<kArchipelagoNameSize>(kArchipelagoDefaultHost);
+    static sead::FixedSafeString<kArchipelagoNameSize> sApClientIP = sead::FixedSafeString<kArchipelagoNameSize>();
     static sead::FixedSafeString<kArchipelagoNameSize> sHostName = sead::FixedSafeString<kArchipelagoNameSize>();
     static u16 sArchipelagoPort = kArchipelagoDefaultPort;
     static sead::FixedSafeString<kArchipelagoNameSize> sSlotName = sead::FixedSafeString<kArchipelagoNameSize>();
@@ -152,7 +152,7 @@ namespace Archipelago {
     static bool sApDeath = false;
     static int sCheckIndex = 0;
 
-    // static std::map<int, std::map<int, int>> sCoinValues;
+    // static map<int, map<int, int>> sCoinValues;
 
     static vector<AP_NetworkItem> sScoutedMoons;
 
@@ -293,6 +293,7 @@ namespace Archipelago {
     inline bool isArchipelagoActive() {
         return sArchipelagoActive;
     };
+    void setupArchipelago();
     void startArchipelago();
     void initArchipelago();
     void initScene(al::ActorInitInfo* initInfo, al::Scene* scene);
@@ -420,25 +421,25 @@ namespace Archipelago {
 
     void setWorldUnlockCount(int worldId, int count);
     int getWorldUnlockCount(int worldId);
-    inline void setDeathLinkFlag(bool value) {
+    inline void setDeathLinkFlag(int value) {
         sDeathLinkEnabled = value;
     };
     inline bool isDeathLinkEnabled() {
         return sDeathLinkEnabled;
     };
-    inline void setCapturesFlag(bool value) {
+    inline void setCapturesFlag(int value) {
         sCapturesEnabled = value;
     };
     inline bool getCapturesFlag() {
         return sCapturesEnabled;
     };
-    inline void setERFlag(bool value) {
+    inline void setERFlag(int value) {
         sIsEntranceRandomizationEnabled = value;
     };
     inline bool getERFlag() {
         return sIsEntranceRandomizationEnabled;
     };
-    inline void setAbilityLock(bool value) {
+    inline void setAbilityLock(int value) {
         sIsAbilityLockEnabled = value;
     };
     inline bool isAbilityLockEnabled() {
@@ -452,7 +453,7 @@ namespace Archipelago {
     };
 
     void setMoonRequirements(cJSON* data);
-    void setShineColors(std::map<int, int> data);
+    void setShineColors(map<int, int> data);
     void setCoinValues(cJSON* data);
     void setEntranceBindings(cJSON* data);
 
@@ -538,7 +539,7 @@ namespace Archipelago {
     ChangeStageInfo* handleER(const ChangeStageInfo* info);
 
     void locationInfoCallback(vector<AP_NetworkItem> items);
-    void deathlinkCallback();
+    void deathlinkCallback(std::string cause, std::string player);
     void killPlayer();
 
     bool isTargetAlive();

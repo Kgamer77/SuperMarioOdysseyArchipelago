@@ -433,7 +433,9 @@ namespace PauseMenuHooks {
 
                     case cTitleRowAp: {
                         StageSceneStateModConfig::requestArchipelagoPageOnAppear();
+                        MpDebugLog::write("%s", "Entering Title Row AP.");
                         Archipelago::setArchipelagoActive(true);
+                        Archipelago::setupArchipelago();
                         al::setNerve(menu, &NrvStageSceneStatePauseMenu.FileSelect);
                         break;
                     }

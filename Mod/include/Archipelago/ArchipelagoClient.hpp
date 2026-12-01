@@ -30,7 +30,7 @@
 #include "Archipelago/WebSocketClient.hpp"
 
 // Meant to be passed to an function encompassing a json parser to parse the message text into a json object
-using OnMessageCallback = std::function<void(const const char*, u64 length)>;
+using OnMessageCallback = void (*)(const const char*, u64 length);
 
 class ArchipelagoClient {
     SEAD_SINGLETON_DISPOSER(ArchipelagoClient)

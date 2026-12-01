@@ -80,7 +80,9 @@ private:
     sead::MessageQueue mRecvQueue;
     sead::MessageQueue mSendQueue;
 
-    sead::Atomic<WebSocketClientState> mState = CONNECTING;
+    sead::Atomic<WebSocketClientState> mState = WAIT;
+
+    bool mIsSsl = true;
 
     mbedtls_ssl_context mSsl;
     mbedtls_ssl_config mConf;

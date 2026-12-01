@@ -13,6 +13,7 @@
 #include "hk/svc/api.h"
 
 #include "Archipelago/ArchipelagoSocket.h"
+#include "Multiplayer/MpDebugLog.h"
 
 SEAD_SINGLETON_DISPOSER_IMPL(ArchipelagoClient)
 
@@ -69,13 +70,14 @@ bool ArchipelagoClient::startConnection() {
     mWebSocket->init(mServerHost.c_str(), mPort);
 
     // Wait until web socket is initialized and open
-    while (mWebSocket->getWebSocketClientState() == WebSocketClient::INIT || mWebSocket->getWebSocketClientState() == WebSocketClient::CONNECTING) {
+    while (mWebSocket->getWebSocketClientState() != WebSocketClient::OPEN) {
         hk::diag::logLine("Log state: %s", mWebSocket->getStateChar());
         nn::os::YieldThread();
-        nn::os::SleepThread(nn::TimeSpan::FromMilliSeconds(100));
+        nn::os::SleepThread(nn::TimeSpan::FromMilliSeconds(500));
     }
 
     startThread();
+    return true;
 }
 
 void ArchipelagoClient::restartConnection() {
@@ -151,7 +153,7 @@ void ArchipelagoClient::readFunc() {
 
     hk::diag::logLine("Starting Arhcipelago Client Read Thread.");
 
-    if (!mWebSocket->isConnected() && !startConnection()) {
+    if (!mWebSocket->isConnected()) {
         hk::diag::logLine("Failed to connect to Archipelago.");
         mWebSocket->signalReset();
         hk::diag::logLine("Archipelago Read Thread ending.");

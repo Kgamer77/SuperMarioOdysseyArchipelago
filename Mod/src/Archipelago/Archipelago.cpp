@@ -5,6 +5,7 @@
 #include "al/Library/LiveActor/ActorFlagFunction.h"
 #include "al/Library/LiveActor/ActorMovementFunction.h"
 
+#include "Multiplayer/MpDebugLog.h"
 #include "game/Player/PlayerAnimator.h"
 #include "game/Player/PlayerFunction.h"
 #include "game/System/FixedHeapArray.h"
@@ -18,17 +19,32 @@ void Archipelago::setArchipelagoActive(bool value) {
     sArchipelagoActive = value;
 }
 
+// Sets default values for the archipelago connection information.
+void Archipelago::setupArchipelago() {
+    MpDebugLog::write("%s", "Enter Archipelago setup.");
+    setHostName(kArchipelagoDefaultHost);
+    setSlot("KgamerSMO");
+    setPassword("");
+}
+
 void Archipelago::startArchipelago() {
+    MpDebugLog::write("%s", "Initializing Archipelago Members...");
     initArchipelago();
+    MpDebugLog::write("%s", "Finished Initializing Archipelago Members...");
+
     // sead::FixedSafeString<128> connectInfo = sead::FixedSafeString<128>();
     // connectInfo.format("%s:%d", getHost(), getPort());
     AP_Init(getHost(), getPort(), kArchipelagoGame, getSlot(), getPassword());
+
+    MpDebugLog::write("%s", "Setting Archipelago Callbacks...");
 
     // AP_SetItemClearCallback();
     AP_SetLocationInfoCallback(locationInfoCallback);
     AP_SetItemRecvCallback(receiveCheck);
     // AP_SetLocationCheckedCallback();
 
+    // Slot Data Int call backs for flag setting functions cast the int value to bool.
+    // Make sure this doesn't cause a loss of data
     AP_RegisterSlotDataIntCallback("goal", setGoal);
     AP_RegisterSlotDataIntCallback("capture_sanity", setCapturesFlag);
     AP_RegisterSlotDataIntCallback("ability_sanity", setAbilityLock);
@@ -44,7 +60,11 @@ void Archipelago::startArchipelago() {
     AP_SetDeathLinkSupported(true);
     AP_SetDeathLinkRecvCallback(deathlinkCallback);
 
+    MpDebugLog::write("%s", "Starting Archipelago...");
+
     AP_Start();
+
+    MpDebugLog::write("%s", "Archipelago Started");
 
     // Use AP_Get_Connection_status for a layout similar to player counter for displaying if AP connected in pause menu
 }
@@ -212,7 +232,7 @@ void Archipelago::setMoonRequirements(cJSON* data) {
     cJSON_Delete(data);
 }
 
-void Archipelago::setShineColors(std::map<int, int> data) {
+void Archipelago::setShineColors(map<int, int> data) {
     for (int i = 0; i < 1170; i++) {
         if (data.count(i))
             sShineColors[i] = static_cast<u8>(data[i]);
@@ -225,7 +245,7 @@ void Archipelago::setCoinValues(cJSON* data) {
     // for (unsigned int i = 0; i < root.size(); i++) {
     //     for (auto map_idx_itr : root[i]["coin_values"].getMemberNames()) {
     //         int key = std::stoi(map_idx_itr);
-    //         sCoinValues[key] = std::map<int, int>();
+    //         sCoinValues[key] = map<int, int>();
     //         for (auto map_data_iter : root[i]["coin_values"][map_idx_itr].getMemberNames()) {
     //             int loc_id = std::stoi(map_data_iter);
     //             sCoinValues[key][loc_id] = root[i]["coin_values"][map_idx_itr][map_data_iter].asInt();
@@ -706,7 +726,7 @@ void Archipelago::locationInfoCallback(vector<AP_NetworkItem> items) {
         sScoutedMoons.push_back(item);
 }
 
-void Archipelago::deathlinkCallback() {
+void Archipelago::deathlinkCallback(std::string cause, std::string player) {
     setApDeath(true);
     setDying(true);
 }

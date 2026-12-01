@@ -4517,6 +4517,7 @@ void StageSceneStateFileSelect::changePage(s32 delta) {
         // Force Archipelago Page only when Archipelago is active
         if (idx != 14)
             idx = 14;
+        return;
 
     } else {
         if (idx < 0)
@@ -7632,7 +7633,12 @@ void StageSceneStateFileSelect::exeSlotAction() {
         if (selected == 0) {
             // New Game on an empty slot → open the paged settings at the first page.
             mPresetIdx = 0;
-            enterPage(0);
+            if (Archipelago::isArchipelagoActive()) {
+                enterPage(14);
+            } else {
+                MpDebugLog::write("%s", "Archipelago Not Active");
+                enterPage(0);
+            }
             return;
         }
         if (selected == 1) {

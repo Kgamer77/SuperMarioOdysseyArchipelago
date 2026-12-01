@@ -81,3 +81,6 @@ template <typename T>
 using vector = std::vector<T, DataFrameAllocator<T>>;
 template <typename T>
 using set = std::set<T, std::less<T>, DataFrameAllocator<T>>;
+
+template <typename __Key, typename __Val>
+using map = std::map<__Key, __Val, std::less<__Key>, DataFrameAllocator<std::pair<const __Key, __Val>>>;
