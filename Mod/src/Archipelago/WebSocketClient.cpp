@@ -4,6 +4,8 @@
 
 #include "nn/os.h"
 #include "nn/socket.h"
+#include "nn/util.h"
+
 #include "vapours/results/results_common.hpp"
 
 #include "sead/heap/seadHeapMgr.h"
@@ -514,14 +516,26 @@ bool WebSocketClient::recv() {
             char connection[] = "upgrade";
             const char magic[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-            char concatStr[sizeof(mClientKey) + sizeof(magic)];
-            strcat(concatStr, mClientKey);
-            strcat(concatStr, magic);
+            size_t concatSize = strlen(magic) + strlen(mClientKey) + 1;
+            char concatStr[concatSize];
+            nn::util::SNPrintf(concatStr, concatSize, "%s%s", mClientKey, magic);
+            // hk::diag::logLine("Client Key: %s", mClientKey);
+            // hk::diag::logLine("Concat: \n%s", concatStr);
+            // hk::diag::logLine("True Concat: \n%s%s", mClientKey, magic);
+
             unsigned char sha1Hash[20];
 
-            if (mbedtls_sha1(reinterpret_cast<unsigned char*>(concatStr), 69, sha1Hash) != 0) {
+            if (mbedtls_sha1(reinterpret_cast<unsigned char*>(concatStr), strlen(magic) + strlen(mClientKey), sha1Hash) != 0) {
                 return false;
             }
+
+            size_t b64len;
+            mbedtls_base64_encode(NULL, 0, &b64len, sha1Hash, 20);
+            unsigned char base64Sha[b64len];
+            mbedtls_base64_encode(base64Sha, b64len, &b64len, sha1Hash, 20);
+
+            hk::diag::logLine("B64SHA1: %s", base64Sha);
+
             u8 header = 0;
             u8 headerField = 0;
             u8 interpreter = 0;
@@ -550,7 +564,7 @@ bool WebSocketClient::recv() {
 
                     // Connection
                     if (response[i] = 'c') {
-                        while (response[i] != '\r' || isFail) {
+                        while (response[i] != '\r' && !isFail) {
                             if (response[i] == ':') {
                                 // skip to field value start
                                 i += 2;
@@ -566,12 +580,12 @@ bool WebSocketClient::recv() {
 
                     // Sec-WebSocket-Accept
                     if (response[i] = 's' && (i + 3) < readAmount && response[i + 3] == '-') {
-                        while (response[i] != '\r' || isFail) {
+                        while (response[i] != '\r' && !isFail) {
                             if (response[i] == ':') {
                                 // skip to field value start
                                 i += 2;
-                                for (int k = 0; k < sizeof(sha1Hash); k++, i++) {
-                                    if (response[i] != sha1Hash[k]) {
+                                for (int k = 0; k < sizeof(base64Sha); k++, i++) {
+                                    if (response[i] != base64Sha[k]) {
                                         isFail = true;
                                         break;
                                     }
@@ -582,7 +596,7 @@ bool WebSocketClient::recv() {
 
                     // Upgrade
                     if (response[i] = 'u') {
-                        while (response[i] != '\r' || isFail) {
+                        while (response[i] != '\r' && !isFail) {
                             if (response[i] == ':') {
                                 // skip to field value start
                                 i += 2;
@@ -600,6 +614,7 @@ bool WebSocketClient::recv() {
             if (isFail) {
                 return false;
             }
+            hk::diag::logLine("Web Socket Client: Socket Open");
             mState = OPEN;
             delete &response;
             return true;

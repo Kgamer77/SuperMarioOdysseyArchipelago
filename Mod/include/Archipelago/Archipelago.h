@@ -111,7 +111,7 @@ namespace Archipelago {
     // Constants
     static constexpr int kArchipelagoNameSize = 0x40;
     static constexpr int kArchipelagoSeedSize = 20;
-    static constexpr const char* kArchipelagoDefaultHost = "localhost"; // 192.168.1.186
+    static constexpr const char* kArchipelagoDefaultHost = "localhost";
     static constexpr u8 kArchipelagoMaxPortDigits = 5;
     static constexpr ushort kArchipelagoDefaultPort = 38281;
     static constexpr const char* kArchipelagoGame = "Super Mario Odyssey";
