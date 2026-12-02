@@ -493,7 +493,7 @@ bool WebSocketClient::send(WebSocketDataFrame* dataFrame) {
 
 bool WebSocketClient::recv() {
     if (mSockState != SockState::CONNECTED) {
-        hk::diag::logLine("Unable To Receive! Web Socket Not Connected.");
+        hk::diag::logLine("Unable To Receive! Socket Not Connected.");
         mSockErrno = socket::GetLastErrno();
         return false;
     }
@@ -538,80 +538,76 @@ bool WebSocketClient::recv() {
 
             u8 header = 0;
             u8 headerField = 0;
-            u8 interpreter = 0;
             bool isFail = false;
+            u8 readStatus = 0;
             for (u64 i = 0; i < readAmount; i++) {
                 if (response[i] == ' ') {
                     headerField += 1;
-                    interpreter = i + 1;
                 } else if (response[i] == '\r') {
                     header += 1;
                     headerField = 0;
+                    hk::diag::logLine("Header: %d", header);
                 }
 
                 if (header == 0 && headerField == 1) {
-                    if (response[interpreter] == '1' && response[interpreter + 1] == '0' && response[interpreter + 2] == '1') {
-                        i = interpreter + 2;
-                        continue;
+                    if (response[i] == '1' && response[i + 1] == '0' && response[i + 2] == '1') {
+                        i += 3;
+                        readStatus += 1;
+                        hk::diag::logLine("Header: %s", "Protocol Success");
                     }
                 }
 
                 if (header > 0) {
-                    // To Lower
-                    if (response[i] <= 'Z') {
-                        response[i] = response[i] + 32;
-                    }
-
-                    // Connection
-                    if (response[i] = 'c') {
-                        while (response[i] != '\r' && !isFail) {
-                            if (response[i] == ':') {
-                                // skip to field value start
-                                i += 2;
-                                for (int k = 0; k < sizeof(connection); k++, i++) {
-                                    if (response[i] != connection[k]) {
-                                        isFail = true;
-                                        break;
-                                    }
+                    if (!(readStatus & 0b10)) {
+                        // Connection
+                        if ((response[i] == 'c' || response[i] == 'C') && (i + 10) < readAmount && response[i + 10] == ':') {
+                            i += 12;
+                            // skip to field value start
+                            for (int k = 0; k < strlen(connection); k++, i++) {
+                                if (response[i] != connection[k] && response[i] != (connection[k] - 32)) {
+                                    isFail = true;
+                                    break;
                                 }
                             }
+                            hk::diag::logLine("Upgrade: %s", isFail ? "Failed" : "Success");
+                            readStatus += (!isFail) << 1;
                         }
                     }
 
-                    // Sec-WebSocket-Accept
-                    if (response[i] = 's' && (i + 3) < readAmount && response[i + 3] == '-') {
-                        while (response[i] != '\r' && !isFail) {
-                            if (response[i] == ':') {
-                                // skip to field value start
-                                i += 2;
-                                for (int k = 0; k < sizeof(base64Sha); k++, i++) {
-                                    if (response[i] != base64Sha[k]) {
-                                        isFail = true;
-                                        break;
-                                    }
+                    if (!(readStatus & 0b100)) {
+                        // Sec-WebSocket-Accept
+                        if ((response[i] == 's' || response[i] == 'S') && (i + 3) < readAmount && response[i + 3] == '-') {
+                            i += 22;
+                            // skip to field value start
+                            for (int k = 0; k < b64len; k++, i++) {
+                                if (response[i] != base64Sha[k]) {
+                                    isFail = true;
+                                    break;
                                 }
                             }
+                            hk::diag::logLine("Sec-Websocket-Accept: %s", isFail ? "Failed" : "Success");
+                            readStatus += (!isFail) << 2;
                         }
                     }
 
-                    // Upgrade
-                    if (response[i] = 'u') {
-                        while (response[i] != '\r' && !isFail) {
-                            if (response[i] == ':') {
-                                // skip to field value start
-                                i += 2;
-                                for (int k = 0; k < sizeof(upgrade); k++, i++) {
-                                    if (response[i] != upgrade[k]) {
-                                        isFail = true;
-                                        break;
-                                    }
+                    if (!(readStatus & 0b1000)) {
+                        // Upgrade
+                        if (response[i] == 'u' || response[i] == 'U') {
+                            // skip to field value start
+                            i += 9;
+                            for (int k = 0; k < strlen(upgrade); k++, i++) {
+                                if (response[i] != upgrade[k] && response[i] != (upgrade[k] - 32)) {
+                                    isFail = true;
+                                    break;
                                 }
                             }
+                            hk::diag::logLine("Websocket: %s", isFail ? "Failed" : "Success");
+                            readStatus += (!isFail) << 3;
                         }
                     }
                 }
             }
-            if (isFail) {
+            if (readStatus != 0b1111) {
                 return false;
             }
             hk::diag::logLine("Web Socket Client: Socket Open");
@@ -621,6 +617,8 @@ bool WebSocketClient::recv() {
         }
     }
 
+    if (mState != OPEN)
+        return false;
     DataFrameVector frameData(WebSocketDataFrame::WebSocketHeaderSizes::MinimumHeader);
     size valread = 0;
     s32 retries = 0;
@@ -666,6 +664,8 @@ bool WebSocketClient::recv() {
 
         valread += result;
     }
+
+    hk::diag::logLine("Frame: %s", frameData.data());
 
     WebSocketDataFrame* frame = DataFrameFactory::create(frameData);
     if (!frame) {
@@ -761,10 +761,14 @@ bool WebSocketClient::recv() {
         valread += result;
     }
 
+    hk::diag::logLine("Packet Opcode: %d", frame->getOpcode());
+    hk::diag::logLine("Packet payload: %s", frame->getPayloadCstr());
+    hk::diag::logLine("Packet ext size: %d", frame->getExtendedHeaderSize());
+
     frame->deserializePayload(frameData);
 
     if (frame->isFail()) {
-        hk::diag::logLine("The data frame failed to deserialize properly.");
+        hk::diag::logLine("The data frame failed to deserialize properly. \n%s", frameData.data());
 
         delete frame;
         return false;
@@ -900,15 +904,18 @@ void WebSocketClient::recvFunc() {
     // socket's own flags rather than a hardcoded 0, so it does not stay a
     // BLOCKING receive when the rest of the loop is non-blocking. Identical to
     // the old call in the default mode, where mSockFlags is 0.
-    if (mIsSsl) {
-        mbedtls_ssl_read(&mSsl, nullptr, 0);
-    } else {
-        nn::socket::Recv(mSockFd, nullptr, 0, mSockFlags);
-    }
+    // if (mIsSsl) {
+    //     mbedtls_ssl_read(&mSsl, nullptr, 0);
+    // } else {
+    //     nn::socket::Recv(mSockFd, nullptr, 0, mSockFlags);
+    // }
 
     hk::diag::logLine("Starting Recv Thread.");
 
     while (mSockState != SockState::DISCONNECTED && recv()) {
+        // prevent recv reads while web socket isn't open
+        while (mState != WebSocketClientState::OPEN)
+            ;
     }
 
     mSockState = SockState::DISCONNECTED;

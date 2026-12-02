@@ -87,6 +87,26 @@ void WebSocketDataFrame::decompressPayload() {
         reinterpret_cast<const Bytef*>(&mPayload), sourceLen);
 
     if (result != Z_OK) {
+        hk::diag::logLine("ZLIB result: %d", result);
+        switch (result) {
+        case Z_BUF_ERROR:
+            hk::diag::logLine("ZLIB buffer error");
+
+            break;
+        case Z_DATA_ERROR:
+            hk::diag::logLine("ZLIB invalid data");
+            break;
+        case Z_STREAM_ERROR:
+            hk::diag::logLine("ZLIB bad parameter or state");
+            break;
+        case Z_MEM_ERROR:
+            hk::diag::logLine("ZLIB out of memory");
+            break;
+        case Z_ERRNO:
+            hk::diag::logLine("ZLIB File system error");
+            /* code */
+            break;
+        }
         mIsDeflate = WebSocketPerMessageDeflate::DeflateExtensionDisabled;
         mFragment = WebSocketFragment::FAIL;
         return; // Compression failed

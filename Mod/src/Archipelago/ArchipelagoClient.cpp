@@ -73,7 +73,7 @@ bool ArchipelagoClient::startConnection() {
     while (mWebSocket->getWebSocketClientState() != WebSocketClient::OPEN) {
         hk::diag::logLine("Log state: %s", mWebSocket->getStateChar());
         nn::os::YieldThread();
-        nn::os::SleepThread(nn::TimeSpan::FromMilliSeconds(500));
+        nn::os::SleepThread(nn::TimeSpan::FromMilliSeconds(100));
     }
 
     startThread();
