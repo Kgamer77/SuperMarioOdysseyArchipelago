@@ -1,8 +1,10 @@
 #pragma once
 
 #include "Archipelago/ArchipelagoSocket.h"
+#include "sead/heap/seadHeapMgr.h"
+
 #include "types.h"
-#include <vector>
+#include <deque>
 
 class WebSocketDataFrame {
 public:
@@ -69,7 +71,7 @@ public:
 
     // default constructor
     WebSocketDataFrame(WebSocketFragment isFragment, WebSocketPerMessageDeflate isDeflate,
-        WebSocketOpcode opcode, WebSocketMask isMasked, u64 length, DataFrameVector payload);
+        WebSocketOpcode opcode, WebSocketMask isMasked, u64 length, DataFrameVector* payload);
 
     // Convert text directly to a text dataframe
     WebSocketDataFrame(WebSocketFragment isFragment, WebSocketPerMessageDeflate isDeflate,
@@ -78,14 +80,22 @@ public:
     // Deserialize constructor
     WebSocketDataFrame(DataFrameVector frameData);
 
+    ~WebSocketDataFrame();
+
     bool isFail() { return mFragment == WebSocketFragment::FAIL; };
+    bool isFinal() { return mFragment == WebSocketFragment::FINAL; };
+    bool isMore() { return mFragment == WebSocketFragment::MORE; };
     bool isDeflate() { return mIsDeflate; };
     WebSocketOpcode getOpcode() { return mOpcode; };
     bool isMasked() { return mIsMask; };
     u64 getExtendedHeaderSize();
     u64 getPayloadSize() { return mPayloadLength; };
-    DataFrameVector getPayload() { return mPayload; };
-    const char* getPayloadCstr() { return reinterpret_cast<char*>(mPayload.data()); };
+    void setPayload(const DataFrameVector& payload);
+    void setPayload(int size);
+    u8* getPayload() { return mPayload; };
+    void setData(int index, u8 data);
+    u8 getData(int index);
+    const char* getPayloadCstr();
 
     void compressPayload();
     void decompressPayload();
@@ -96,7 +106,7 @@ public:
     void deserializeHeader(DataFrameVector header);
     void deserializeExtendedHeader(DataFrameVector header);
 
-    void deserializePayload(DataFrameVector payload);
+    void deserializePayload(DataFrameVector& payload);
 
 private:
     WebSocketFragment mFragment;
@@ -105,5 +115,5 @@ private:
     WebSocketMask mIsMask;
     u64 mPayloadLength;
     u32 mMaskingKey;
-    DataFrameVector mPayload;
+    u8* mPayload = nullptr;
 };

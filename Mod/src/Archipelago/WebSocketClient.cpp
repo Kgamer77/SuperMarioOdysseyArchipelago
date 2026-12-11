@@ -219,107 +219,60 @@ bool WebSocketClient::exeInit() {
     // mbed tls
     ensurePlatformInitialized();
 
-    mbedtls_ssl_init(&mSsl);
-    mbedtls_ssl_config_init(&mConf);
-    mbedtls_ctr_drbg_init(&mCtrDrbg);
-    mbedtls_entropy_init(&mEntropy);
+    if (mIsSsl) {
 
-    s32 result = mbedtls_ctr_drbg_seed(
-        &mCtrDrbg, mbedtls_entropy_func, &mEntropy, (const unsigned char*)"smo-archipelago",
-        strlen("smo-archipelago"));
-    if (result == 0) {
-        result = mbedtls_ssl_config_defaults(
-            &mConf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
-    }
+        mbedtls_ssl_init(&mSsl);
+        mbedtls_ssl_config_init(&mConf);
+        mbedtls_ctr_drbg_init(&mCtrDrbg);
+        mbedtls_entropy_init(&mEntropy);
 
-    if (result != 0) {
-        hk::diag::logLine("SSL setup failed: %d", result);
-        mbedtls_ssl_free(&mSsl);
-        mbedtls_ssl_config_free(&mConf);
-        mbedtls_ctr_drbg_free(&mCtrDrbg);
-        mbedtls_entropy_free(&mEntropy);
-        nn::socket::Shutdown(mSockFd, SHUT_RDWR);
-        nn::socket::Close(mSockFd);
-        mSockFd = -1;
-        return false;
-    }
+        s32 result = mbedtls_ctr_drbg_seed(
+            &mCtrDrbg, mbedtls_entropy_func, &mEntropy, (const unsigned char*)"smo-archipelago",
+            strlen("smo-archipelago"));
+        if (result == 0) {
+            result = mbedtls_ssl_config_defaults(
+                &mConf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
+        }
 
-    // No cert-chain verification - we're talking to one specific known host, not browsing.
-    mbedtls_ssl_conf_authmode(&mConf, MBEDTLS_SSL_VERIFY_NONE);
-    mbedtls_ssl_conf_rng(&mConf, mbedtls_ctr_drbg_random, &mCtrDrbg);
+        if (result != 0) {
+            hk::diag::logLine("SSL setup failed: %d", result);
+            mSockState = SockState::CONNFAIL;
+            mbedtls_ssl_free(&mSsl);
+            mbedtls_ssl_config_free(&mConf);
+            mbedtls_ctr_drbg_free(&mCtrDrbg);
+            mbedtls_entropy_free(&mEntropy);
+            nn::socket::Shutdown(mSockFd, SHUT_RDWR);
+            nn::socket::Close(mSockFd);
+            mSockFd = -1;
+            return false;
+        }
 
-    result = mbedtls_ssl_setup(&mSsl, &mConf);
-    if (result == 0) {
-        mbedtls_ssl_set_hostname(&mSsl, getIP());
-        mbedtls_ssl_set_bio(&mSsl, &mSockFd, nxSslSend, nxSslRecv, nullptr);
-        result = mbedtls_ssl_handshake(&mSsl);
-    }
-    if (result != 0) {
-        char errBuf[128];
-        mbedtls_strerror(result, errBuf, sizeof(errBuf));
-        hk::diag::logLine("TLS handshake failed: %s", errBuf);
-        mbedtls_ssl_free(&mSsl);
-        mbedtls_ssl_config_free(&mConf);
-        mbedtls_ctr_drbg_free(&mCtrDrbg);
-        mbedtls_entropy_free(&mEntropy);
-        // Fall back to unencrypted.
-        mIsSsl = false;
-        nn::socket::Shutdown(mSockFd, SHUT_RDWR);
-        nn::socket::Close(mSockFd);
-        mSockFd = -1;
-        for (s32 fails = 0; fails <= 20; fails++) {
-            if (fails >= 20) {
-                hk::diag::logLine("Socket Unavailable.");
-                mSockErrno = socket::GetLastErrno();
-                mSockState = SockState::UNAVAILABLE;
+        // No cert-chain verification - we're talking to one specific known host, not browsing.
+        mbedtls_ssl_conf_authmode(&mConf, MBEDTLS_SSL_VERIFY_NONE);
+        mbedtls_ssl_conf_rng(&mConf, mbedtls_ctr_drbg_random, &mCtrDrbg);
 
-                mState = WAIT;
-                return false;
-            }
-
-            if ((mSockFd = socket::Socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)) < 0) {
-                hk::diag::logLine("Failed to create Web Socket");
-                os::YieldThread();
-                os::SleepThread(TimeSpan::FromMilliSeconds(500));
-                continue;
-            }
-
-            s32 optValue = 1;
-
-            // TCP_NODELAY is a TCP-level option. Passing SOL_SOCKET caused HOS
-            // emulators to decode it as an unrelated IP option and report
-            // ENOPROTOOPT; real BSD implementations reject the same pairing.
-            socket::SetSockOpt(mSockFd, IPPROTO_TCP, TCP_NODELAY, &optValue, sizeof(optValue));
-            socket::SetSockOpt(mSockFd, cHosSolSocket, cHosSoReuseAddr, &optValue, sizeof(optValue));
-            socket::SetSockOpt(mSockFd, cHosSolSocket, cHosSoReusePort, &optValue, sizeof(optValue));
-
-            if (socket::Connect(mSockFd, (sockaddr*)&serverAddress, sizeof(serverAddress)).IsSuccess())
-                break;
-
-            hk::diag::logLine("Failed to connect to server");
-
-            // shutdown and close so we dont create millions of fds
-            socket::Shutdown(mSockFd, SHUT_RDWR);
-            socket::Close(mSockFd);
-            // Mark it gone. exeReset() -> closeSocket() runs after this on the
-            // failure path and would otherwise spend its full retry budget tearing
-            // down an fd that is already closed.
+        result = mbedtls_ssl_setup(&mSsl, &mConf);
+        if (result == 0) {
+            mbedtls_ssl_set_hostname(&mSsl, getIP());
+            mbedtls_ssl_set_bio(&mSsl, &mSockFd, nxSslSend, nxSslRecv, nullptr);
+            result = mbedtls_ssl_handshake(&mSsl);
+        }
+        if (result != 0) {
+            char errBuf[128];
+            mbedtls_strerror(result, errBuf, sizeof(errBuf));
+            hk::diag::logLine("TLS handshake failed: %s", errBuf);
+            mbedtls_ssl_free(&mSsl);
+            mbedtls_ssl_config_free(&mConf);
+            mbedtls_ctr_drbg_free(&mCtrDrbg);
+            mbedtls_entropy_free(&mEntropy);
+            // Fall back to unencrypted.
+            mIsSsl = false;
+            nn::socket::Shutdown(mSockFd, SHUT_RDWR);
+            nn::socket::Close(mSockFd);
             mSockFd = -1;
 
-            // different error than the one above
-            if (fails == 19) {
-                hk::diag::logLine("Web Socket Connection Failed!");
-                mSockErrno = socket::GetLastErrno();
-                mSockState = SockState::CONNFAIL;
-
-                mState = WAIT;
-                return false;
-            }
-
-            os::YieldThread();
-            os::SleepThread(TimeSpan::FromMilliSeconds(500));
+            return false;
         }
-        // return false;
     }
 
     // OPT-IN, off by default - see ServerConfig::useNonBlockingRecv().
@@ -502,13 +455,24 @@ bool WebSocketClient::recv() {
     if (mState == CONNECTING) {
         unsigned char response[512];
         int readAmount;
-        if (mIsSsl) {
-            readAmount = mbedtls_ssl_read(&mSsl, response, 512);
-        } else {
-            readAmount = nn::socket::Recv(mSockFd, response, 512, mSockFlags);
+        int totalRead = 0;
+        int numNewLine = 0;
+        while (numNewLine < 2 && totalRead < 512) {
+            if (mIsSsl) {
+                readAmount = mbedtls_ssl_read(&mSsl, response + totalRead, 1);
+            } else {
+                readAmount = nn::socket::Recv(mSockFd, response + totalRead, 1, mSockFlags);
+            }
+            totalRead += readAmount;
+            if (response[totalRead - 1] == '\n' && totalRead > 4) {
+                if (response[totalRead - 4] == '\r') {
+                    hk::diag::logLine("Message Body Start.");
+                    break;
+                }
+            }
         }
-        if (readAmount > 0) {
-            response[readAmount] = 0;
+        if (totalRead > 0) {
+            response[totalRead] = 0;
 
             hk::diag::log("Received Response :\n%s", response);
 
@@ -540,7 +504,7 @@ bool WebSocketClient::recv() {
             u8 headerField = 0;
             bool isFail = false;
             u8 readStatus = 0;
-            for (u64 i = 0; i < readAmount; i++) {
+            for (u64 i = 0; i < totalRead; i++) {
                 if (response[i] == ' ') {
                     headerField += 1;
                 } else if (response[i] == '\r') {
@@ -560,7 +524,7 @@ bool WebSocketClient::recv() {
                 if (header > 0) {
                     if (!(readStatus & 0b10)) {
                         // Connection
-                        if ((response[i] == 'c' || response[i] == 'C') && (i + 10) < readAmount && response[i + 10] == ':') {
+                        if ((response[i] == 'c' || response[i] == 'C') && (i + 10) < totalRead && response[i + 10] == ':') {
                             i += 12;
                             // skip to field value start
                             for (int k = 0; k < strlen(connection); k++, i++) {
@@ -576,7 +540,7 @@ bool WebSocketClient::recv() {
 
                     if (!(readStatus & 0b100)) {
                         // Sec-WebSocket-Accept
-                        if ((response[i] == 's' || response[i] == 'S') && (i + 3) < readAmount && response[i + 3] == '-') {
+                        if ((response[i] == 's' || response[i] == 'S') && (i + 3) < totalRead && response[i + 3] == '-') {
                             i += 22;
                             // skip to field value start
                             for (int k = 0; k < b64len; k++, i++) {
@@ -617,8 +581,44 @@ bool WebSocketClient::recv() {
         }
     }
 
-    if (mState != OPEN)
+    if (mState != OPEN) {
+        const char* state;
+        switch (mState) {
+        case WAIT:
+            state = "Wait";
+            break;
+
+        case CONNECTING:
+            state = "Connecting";
+            break;
+
+        case INIT:
+            state = "init";
+            break;
+
+        case CLOSING:
+            state = "Closing";
+            break;
+
+        case RESET:
+            state = "Reset";
+            break;
+
+        case CLOSED:
+            state = "Closed";
+            break;
+
+        case RECONNECT:
+            state = "Reconnecting";
+            break;
+        default:
+            break;
+        }
+        hk::diag::logLine("Data frame received whilst not OPEN. Current Status: %s", state);
         return false;
+    } else {
+        hk::diag::logLine("Data Frame Received.");
+    }
     DataFrameVector frameData(WebSocketDataFrame::WebSocketHeaderSizes::MinimumHeader);
     size valread = 0;
     s32 retries = 0;
@@ -665,16 +665,18 @@ bool WebSocketClient::recv() {
         valread += result;
     }
 
-    hk::diag::logLine("Frame: %s", frameData.data());
+    hk::diag::logLine("Frame Header recv");
 
     WebSocketDataFrame* frame = DataFrameFactory::create(frameData);
     if (!frame) {
         hk::diag::logLine("Factory couldn't produce data frame");
+        delete frame;
         return false;
     }
 
     if (frame->isFail()) {
         hk::diag::logLine("The header failed to deserialize properly.");
+        delete frame;
         return false;
     }
 
@@ -682,6 +684,8 @@ bool WebSocketClient::recv() {
     frameData.resize(extendedSize);
     valread = 0;
     retries = 0;
+    hk::diag::logLine("Frame Header start extended size %d", extendedSize);
+    hk::diag::logLine("Frame Header initial payload size %d", frame->getPayloadSize());
 
     // Read the optional extended portion of the header
     while (valread < extendedSize) {
@@ -718,6 +722,8 @@ bool WebSocketClient::recv() {
         valread += result;
     }
 
+    hk::diag::logLine("Frame Ext Header recv");
+
     if (extendedSize > 0)
         frame->deserializeExtendedHeader(frameData);
 
@@ -725,6 +731,7 @@ bool WebSocketClient::recv() {
     frameData.resize(extendedSize);
     valread = 0;
     retries = 0;
+    hk::diag::logLine("Frame Header start payload %d", extendedSize);
 
     // Read the payload data
     while (valread < extendedSize) {
@@ -762,10 +769,22 @@ bool WebSocketClient::recv() {
     }
 
     hk::diag::logLine("Packet Opcode: %d", frame->getOpcode());
-    hk::diag::logLine("Packet payload: %s", frame->getPayloadCstr());
-    hk::diag::logLine("Packet ext size: %d", frame->getExtendedHeaderSize());
+    // hk::diag::logLine("Packet payload: %s", (const char*)frameData.data());
+    hk::diag::logLine("Packet ext size: %d", frame->getPayloadSize());
+    hk::diag::logLine("Packet Fragment: %d", frame->isMore());
+    hk::diag::logLine("Packet Deflate: %d", frame->isDeflate());
 
-    frame->deserializePayload(frameData);
+    // Frame data isn't deserialized on recv since it isn't always FIN fragment.
+    // frame->deserializePayload(frameData);
+    if (frame->getPayloadSize() > 0) {
+        frame->setPayload(frame->getPayloadSize());
+        for (int i = 0; i < frameData.size(); i++) {
+            // hk::diag::logLine("Incoming Char %s", (const char)frameData.at(i));
+            frame->setData(i, frameData.at(i));
+            // hk::diag::logLine("Payload Char %s", (const char)frame->getData(i));
+        }
+        hk::diag::logLine("Packet set payload success \n %s", (const char*)frame->getPayload());
+    }
 
     if (frame->isFail()) {
         hk::diag::logLine("The data frame failed to deserialize properly. \n%s", frameData.data());
@@ -922,7 +941,7 @@ void WebSocketClient::recvFunc() {
     mState = CLOSED;
 
     // See the matching comment in sendFunc() - same reasoning, other thread.
-    // MpDebugLog::write("WebSocketClient::recvFunc: recv thread ending, errno=%d", mSockErrno);
+    hk::diag::logLine("WebSocketClient::recvFunc: recv thread ending, errno=%d", mSockErrno);
     hk::diag::logLine("Receiving Packet Failed!");
     hk::diag::logLine("Ending Recv Thread.");
 
@@ -936,7 +955,7 @@ bool WebSocketClient::queueDataFrame(WebSocketDataFrame* frame) {
         // (capacity 100) previously leaked the frame silently instead of
         // freeing it, and misreported success to the caller besides.
         if (!mSendQueue.push(ptr, sead::MessageQueue::BlockType::NonBlocking)) {
-            // MpDebugLog::write("WebSocketClient::queuePacket: send queue full, dropping packet");
+            hk::diag::logLine("WebSocketClient::queuePacket: send queue full, dropping packet");
             delete frame;
             return false;
         }
@@ -970,15 +989,17 @@ WebSocketDataFrame* WebSocketClient::tryGetFrame() {
     // Hence the loop: keep going until there is a real packet or the socket
     // actually leaves CONNECTED (exeReset flips that state, so its own unblock
     // push still ends the wait as before).
+
+    hk::diag::logLine("Get frame start");
     while (mSockState == SockState::CONNECTED && mState == OPEN) {
         if (WebSocketDataFrame* frame = reinterpret_cast<WebSocketDataFrame*>(
-                mRecvQueue.pop(sead::MessageQueue::BlockType::Blocking)))
+                mRecvQueue.pop(sead::MessageQueue::BlockType::Blocking))) {
+            hk::diag::logLine("Frame found.");
             return frame;
-
-        // Zero: a wake sentinel, not a packet. recv() pushes one whenever it
-        // queues an event, so this is the normal path for every non-snapshot
-        // packet - go round and pick that event up off the event queue.
+        }
     }
+
+    hk::diag::logLine("Get frame failed/");
 
     return nullptr;
 }

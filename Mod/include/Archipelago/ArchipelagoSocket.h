@@ -6,6 +6,7 @@
 #include "al/Library/Thread/AsyncFunctorThread.h"
 #include "sead/heap/seadHeap.h"
 #include <basis/seadTypes.h>
+#include <deque>
 #include <set>
 #include <vector>
 
@@ -77,6 +78,7 @@ public:
 };
 
 using DataFrameVector = std::vector<u8, DataFrameAllocator<u8>>;
+using DataFrameDeque = std::deque<u8, DataFrameAllocator<u8>>;
 template <typename T>
 using vector = std::vector<T, DataFrameAllocator<T>>;
 template <typename T>

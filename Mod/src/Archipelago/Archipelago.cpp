@@ -5,7 +5,6 @@
 #include "al/Library/LiveActor/ActorFlagFunction.h"
 #include "al/Library/LiveActor/ActorMovementFunction.h"
 
-#include "Multiplayer/MpDebugLog.h"
 #include "game/Player/PlayerAnimator.h"
 #include "game/Player/PlayerFunction.h"
 #include "game/System/FixedHeapArray.h"
@@ -21,22 +20,22 @@ void Archipelago::setArchipelagoActive(bool value) {
 
 // Sets default values for the archipelago connection information.
 void Archipelago::setupArchipelago() {
-    MpDebugLog::write("%s", "Enter Archipelago setup.");
+    hk::diag::logLine("%s", "Enter Archipelago setup.");
     setHostName(kArchipelagoDefaultHost);
     setSlot("KgamerSMO");
     setPassword("");
 }
 
 void Archipelago::startArchipelago() {
-    MpDebugLog::write("%s", "Initializing Archipelago Members...");
+    hk::diag::logLine("%s", "Initializing Archipelago Members...");
     initArchipelago();
-    MpDebugLog::write("%s", "Finished Initializing Archipelago Members...");
+    hk::diag::logLine("%s", "Finished Initializing Archipelago Members...");
 
     // sead::FixedSafeString<128> connectInfo = sead::FixedSafeString<128>();
     // connectInfo.format("%s:%d", getHost(), getPort());
     AP_Init(getHost(), getPort(), kArchipelagoGame, getSlot(), getPassword());
 
-    MpDebugLog::write("%s", "Setting Archipelago Callbacks...");
+    hk::diag::logLine("%s", "Setting Archipelago Callbacks...");
 
     // AP_SetItemClearCallback();
     AP_SetLocationInfoCallback(locationInfoCallback);
@@ -60,11 +59,11 @@ void Archipelago::startArchipelago() {
     AP_SetDeathLinkSupported(true);
     AP_SetDeathLinkRecvCallback(deathlinkCallback);
 
-    MpDebugLog::write("%s", "Starting Archipelago...");
+    hk::diag::logLine("%s", "Starting Archipelago...");
 
     AP_Start();
 
-    MpDebugLog::write("%s", "Archipelago Started");
+    hk::diag::logLine("%s", "Archipelago Started");
 
     // Use AP_Get_Connection_status for a layout similar to player counter for displaying if AP connected in pause menu
 }
