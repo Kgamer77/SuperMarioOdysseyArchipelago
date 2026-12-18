@@ -33,7 +33,7 @@ void Archipelago::startArchipelago() {
 
     // sead::FixedSafeString<128> connectInfo = sead::FixedSafeString<128>();
     // connectInfo.format("%s:%d", getHost(), getPort());
-    AP_Init(getHost(), getPort(), kArchipelagoGame, getSlot(), getPassword());
+    AP_Init(getHost(), getPort(), kArchipelagoGame, getSlot(), getPassword(), true);
 
     hk::diag::logLine("%s", "Setting Archipelago Callbacks...");
 
@@ -725,7 +725,7 @@ void Archipelago::locationInfoCallback(vector<AP_NetworkItem> items) {
         sScoutedMoons.push_back(item);
 }
 
-void Archipelago::deathlinkCallback(std::string cause, std::string player) {
+void Archipelago::deathlinkCallback(string cause, string player) {
     setApDeath(true);
     setDying(true);
 }
@@ -767,7 +767,7 @@ const char* Archipelago::getDeathContext() {
     if (!mainPlayer)
         return "";
 
-    std::string deathMessage = "";
+    string deathMessage = "";
     const char* deathAnim = mainPlayer->mAnimator->mCurAnim.cstr();
     deathMessage.append(getSlot());
     // if (al::isEqualString(deathAnim, "Fall")) // 3d

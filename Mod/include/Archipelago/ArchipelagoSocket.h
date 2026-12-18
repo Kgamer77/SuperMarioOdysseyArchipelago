@@ -8,6 +8,7 @@
 #include <basis/seadTypes.h>
 #include <deque>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "SD/SDHooks.h"
@@ -16,8 +17,8 @@ namespace ArchipelagoSocket {
     inline sead::Heap* sArchipelagoSocketHeap = nullptr;
     // Change this size depedning on observations. Currently based on
     // space for 200 4kb packets which is the max Archipelago can seemingly handle
-    // with an additional 64kb for misc data.
-    constexpr size_t kArchipelagoSocketHeapSize = 0xD8000; // 864KB
+    // with an additional 172kb for misc data.
+    constexpr size_t kArchipelagoSocketHeapSize = 0xF3000; // 972KB
 
     // See the header: off unless a card opts in.
     inline bool sNonBlockingRecv = false;
@@ -86,3 +87,5 @@ using set = std::set<T, std::less<T>, DataFrameAllocator<T>>;
 
 template <typename __Key, typename __Val>
 using map = std::map<__Key, __Val, std::less<__Key>, DataFrameAllocator<std::pair<const __Key, __Val>>>;
+
+using string = std::basic_string<char, std::char_traits<char>, DataFrameAllocator<char>>;

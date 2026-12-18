@@ -71,7 +71,7 @@ public:
 
     // default constructor
     WebSocketDataFrame(WebSocketFragment isFragment, WebSocketPerMessageDeflate isDeflate,
-        WebSocketOpcode opcode, WebSocketMask isMasked, u64 length, DataFrameVector* payload);
+        WebSocketOpcode opcode, WebSocketMask isMasked, u64 length);
 
     // Convert text directly to a text dataframe
     WebSocketDataFrame(WebSocketFragment isFragment, WebSocketPerMessageDeflate isDeflate,
@@ -95,14 +95,14 @@ public:
     u8* getPayload() { return mPayload; };
     void setData(int index, u8 data);
     u8 getData(int index);
-    const char* getPayloadCstr();
+    void getPayloadCstr(char* cstr);
 
     void compressPayload();
     void decompressPayload();
     void maskPayload();
     u64 encodePayloadLength();
 
-    DataFrameVector serialize();
+    void serialize(DataFrameVector& out);
     void deserializeHeader(DataFrameVector header);
     void deserializeExtendedHeader(DataFrameVector header);
 

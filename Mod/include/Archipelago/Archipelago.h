@@ -539,7 +539,7 @@ namespace Archipelago {
     ChangeStageInfo* handleER(const ChangeStageInfo* info);
 
     void locationInfoCallback(vector<AP_NetworkItem> items);
-    void deathlinkCallback(std::string cause, std::string player);
+    void deathlinkCallback(string cause, string player);
     void killPlayer();
 
     bool isTargetAlive();

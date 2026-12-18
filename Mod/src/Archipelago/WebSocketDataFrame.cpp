@@ -4,36 +4,51 @@
 #include <zlib.h>
 
 WebSocketDataFrame::WebSocketDataFrame(WebSocketFragment isFragment, WebSocketPerMessageDeflate isDeflate,
-    WebSocketOpcode opcode, WebSocketMask isMasked, u64 length, DataFrameVector* payload) {
+    WebSocketOpcode opcode, WebSocketMask isMasked, u64 length) {
     sead::ScopedCurrentHeapSetter setter(ArchipelagoSocket::sArchipelagoSocketHeap);
-
-    mPayload = nullptr;
 
     mFragment = isFragment;
     mIsDeflate = isDeflate;
     mOpcode = opcode;
     mIsMask = isMasked;
-    mPayloadLength = length;
-    setPayload(*payload);
+    // mPayloadLength = length;
 
     if (mIsDeflate == WebSocketPerMessageDeflate::DeflateExtensionEnabled)
         compressPayload();
 
     if (isMasked == WebSocketMask::MASKED) {
-        std::srand(std::time(0));
-        mMaskingKey = std::rand();
+        uint64_t systemTick = nn::os::GetSystemTick().value;
+        mMaskingKey = std::mt19937_64(systemTick)();
+        hk::diag::logLine("Masking payload");
         maskPayload();
+        hk::diag::logLine("Finished masking payload");
     }
 }
 
 WebSocketDataFrame::WebSocketDataFrame(WebSocketFragment isFragment, WebSocketPerMessageDeflate isDeflate,
     WebSocketMask isMasked, u64 length, const char* payload) {
-    DataFrameVector payloadBytes(length);
+    setPayload(length);
     // Handle encountering null char at some point
+    hk::diag::logLine("Setting payload: %s", payload);
     for (size_t i = 0; i < length; i++) {
-        payloadBytes.push_back(payload[i]);
+        setData(i, static_cast<u8>(payload[i]));
     }
-    WebSocketDataFrame(isFragment, isDeflate, WebSocketOpcode::TEXT, isMasked, length, &payloadBytes);
+    hk::diag::logLine("Finished setting payload");
+    mFragment = isFragment;
+    mIsDeflate = isDeflate;
+    mOpcode = WebSocketOpcode::TEXT;
+    mIsMask = isMasked;
+
+    if (mIsDeflate == WebSocketPerMessageDeflate::DeflateExtensionEnabled)
+        compressPayload();
+
+    if (isMasked == WebSocketMask::MASKED) {
+        uint64_t systemTick = nn::os::GetSystemTick().value;
+        mMaskingKey = std::mt19937_64(systemTick)();
+        hk::diag::logLine("Masking payload");
+        maskPayload();
+        hk::diag::logLine("Finished masking payload");
+    }
 }
 
 WebSocketDataFrame::WebSocketDataFrame(DataFrameVector frameData) {
@@ -126,21 +141,26 @@ u8 WebSocketDataFrame::getData(int index) {
     return '?';
 }
 
-const char* WebSocketDataFrame::getPayloadCstr() {
+void WebSocketDataFrame::getPayloadCstr(char* cstr) {
     sead::ScopedCurrentHeapSetter setter(ArchipelagoSocket::sArchipelagoSocketHeap);
 
-    char cstr[mPayloadLength];
+    // char cstr[mPayloadLength + 1];
+    cstr[mPayloadLength] = 0;
     for (int i = 0; i < mPayloadLength; i++) {
-        cstr[i] = mPayload[i];
+        cstr[i] = static_cast<char>(mPayload[i]);
     }
-    return cstr;
+    // hk::diag::logLine("Got Payload cstr of length %d \"%s\"", mPayloadLength, cstr);
+    // hk::diag::logLine("Got Payload cstr cast \"%s\"", (const char*)mPayload);
+    // return cstr;
 }
 
 void WebSocketDataFrame::compressPayload() {
+    sead::ScopedCurrentHeapSetter setter(ArchipelagoSocket::sArchipelagoSocketHeap);
     uLong sourceLen = mPayloadLength;
     uLong destLen = compressBound(sourceLen);
-
+    hk::diag::logLine("Alloc %d for compressed frame", destLen);
     DataFrameVector compressedData(destLen);
+    compressedData.clear();
 
     int result = compress(
         reinterpret_cast<Bytef*>(compressedData.data()), &destLen,
@@ -152,7 +172,7 @@ void WebSocketDataFrame::compressPayload() {
         return; // Compression failed
     }
 
-    compressedData.resize(destLen);
+    // compressedData.resize(destLen);
 
     setPayload(compressedData.size());
     for (int i = 0; i < mPayloadLength; i++) {
@@ -207,10 +227,15 @@ void WebSocketDataFrame::decompressPayload() {
 void WebSocketDataFrame::maskPayload() {
     // Split the masking key into bytes
     u8 maskBytes[4];
-    for (size_t index = 0; index < 4; index++)
+    for (size_t index = 0; index < 4; index++) {
         maskBytes[index] = (mMaskingKey >> (24 - 8 * index)) & 0xFF;
+        // hk::diag::logLine("Mask %d: %d", index, maskBytes[index]);
+    }
     for (size_t i = 0; i < mPayloadLength; i++) {
-        mPayload[i] = mPayload[i] ^ maskBytes[i % 4];
+
+        // hk::diag::logLine("Byte %d", getData(i));
+        setData(i, getData(i) ^ maskBytes[i % 4]);
+        // hk::diag::logLine("Masked Byte %d", getData(i));
     }
 }
 
@@ -226,31 +251,73 @@ u64 WebSocketDataFrame::encodePayloadLength() {
     return mPayloadLength;
 }
 
-DataFrameVector WebSocketDataFrame::serialize() {
-    int totalFrameSize = mPayloadLength + 4;
-    DataFrameVector out(totalFrameSize);
+void WebSocketDataFrame::serialize(DataFrameVector& out) {
+    sead::ScopedCurrentHeapSetter setter(ArchipelagoSocket::sArchipelagoSocketHeap);
+
+    hk::diag::logLine("serialize start %d", mPayloadLength);
+    u64 actualLen = mPayloadLength;
+    int totalFrameSize = mPayloadLength + 6;
     u64 payloadSize = encodePayloadLength();
+    totalFrameSize += (payloadSize == 126) ? 2 : (payloadSize == 127) ? 8
+                                                                      : 0;
+    out.reserve(totalFrameSize);
 
     u8 encodedByte = 0;
     encodedByte = (mFragment << 7) | (mIsDeflate << 6) | (mOpcode);
+    hk::diag::log("Out Frame byte 1: ");
+    // for (int i = 0; i < 8; i++) {
+    //     if (encodedByte & (1 << (7 - i))) {
+    //         hk::diag::log("1");
+    //     } else {
+    //         hk::diag::log("0");
+    //     }
+    // }
+    hk::diag::logLine("");
     out.push_back(encodedByte);
     encodedByte = 0;
     encodedByte = (mIsMask << 7) | (mPayloadLength);
+    hk::diag::log("Out Frame byte 2: ");
+    // for (int i = 0; i < 8; i++) {
+    //     if (encodedByte & (1 << (7 - i))) {
+    //         hk::diag::log("1");
+    //     } else {
+    //         hk::diag::log("0");
+    //     }
+    // }
+    hk::diag::logLine("");
     out.push_back(encodedByte);
     encodedByte = 0;
     if (payloadSize > 0) {
         int extendedMax = mPayloadLength == WebSocketPayloadLength::Extended16 ? 16 : 64;
         for (size_t index = 0; index < (extendedMax / 8); index++)
-            out.push_back((payloadSize >> (extendedMax - 8 * index)) & 0xFF);
+            out.push_back((228 << ((extendedMax - 8) - 8 * index)) & 0xFF);
     }
-    if (mMaskingKey == WebSocketMask::MASKED) {
-        for (size_t index = 0; index < 4; index++)
-            out.push_back((mMaskingKey >> (24 - 8 * index)) & 0xFF);
+    if (mIsMask == WebSocketMask::MASKED) {
+        hk::diag::logLine("Masking Key: %d", mMaskingKey);
+        // for (int i = 0; i < 32; i++) {
+        //     if (mMaskingKey & (1 << (31 - i))) {
+        //         hk::diag::log("1");
+        //     } else {
+        //         hk::diag::log("0");
+        //     }
+        // }
+        hk::diag::logLine("");
+        for (size_t index = 0; index < 4; index++) {
+            hk::diag::logLine("Out Frame masking byte %d:", index);
+            encodedByte = (mMaskingKey >> (24 - 8 * index)) & 0xFF;
+            // for (int i = 0; i < 8; i++) {
+            //     if (encodedByte & (1 << (7 - i))) {
+            //         hk::diag::log("1");
+            //     } else {
+            //         hk::diag::log("0");
+            //     }
+            // }
+            out.push_back(encodedByte);
+        }
     }
     for (size_t i = 0; i < mPayloadLength; i++) {
-        out.push_back(mPayload[i]);
+        out.push_back(getData(i));
     }
-    return out;
 }
 
 void WebSocketDataFrame::deserializeHeader(DataFrameVector header) {

@@ -43,7 +43,7 @@ public:
     void init(const al::LayoutInitInfo& initInfo, GameDataHolderAccessor holder);
     bool startThread();
     static bool isThreadDone();
-    void setHostName(std::string hostname) { mServerHost = hostname; }
+    void setHostName(string hostname) { mServerHost = hostname; }
     void setPort(u16 port) { mPort = port; }
     void setMessageCallback(OnMessageCallback callback) { mMessageCallback = callback; };
     void setPerMessageDeflate(bool value) { mPerMessageDeflate = value; };
@@ -56,18 +56,20 @@ public:
     static void disconnect();
     static bool isSocketActive() { return sInstance ? sInstance->mWebSocket->isConnected() : false; }
     static bool isSocketOpen() { return sInstance ? sInstance->mWebSocket->isOpen() : false; }
-    static void sendMessage(std::string msg);
+    static const char* getSocketStateString();
+    static void sendMessage(string msg);
     static void update();
 
 private:
     bool startConnection();
     void readFunc();
     al::AsyncFunctorThread* mReadThread = nullptr;
+    al::AsyncFunctorThread* mStartThread = nullptr;
     WebSocketClient* mWebSocket;
 
     // Connection Members
     bool mIsConnectionActive = false;
-    std::string mServerHost;
+    string mServerHost;
     u16 mPort = 38281;
     OnMessageCallback mMessageCallback = nullptr;
     bool mPerMessageDeflate = false;

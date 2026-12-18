@@ -24,6 +24,9 @@ ArchipelagoClient::ArchipelagoClient() {
     mReadThread = new al::AsyncFunctorThread("ArchipelagoClientReadThread", al::FunctorV0M(this, &ArchipelagoClient::readFunc), 0,
         16_KB, sead::CoreId::cMain);
 
+    mStartThread = new al::AsyncFunctorThread("ArchipelagoClientStartThread", al::FunctorV0M(this, &ArchipelagoClient::startConnection), 0,
+        16_KB, sead::CoreId::cMain);
+
     mWebSocket = new WebSocketClient();
 }
 
@@ -62,7 +65,15 @@ bool ArchipelagoClient::startThread() {
 bool ArchipelagoClient::isThreadDone() { return sInstance ? sInstance->mReadThread->isDone() : true; }
 
 bool ArchipelagoClient::initConnection() {
-    startConnection();
+    if (mStartThread->isDone()) {
+        mStartThread->start();
+        hk::diag::logLine("Archipelago Start Thread started successfully.");
+        return true;
+    } else {
+        hk::diag::logLine("Archipelago Start Thread has already started or other unknown reason.");
+        return false;
+    }
+    // startConnection();
 }
 
 bool ArchipelagoClient::startConnection() {
@@ -76,7 +87,7 @@ bool ArchipelagoClient::startConnection() {
 
     // Wait until web socket is initialized and open
     while (mWebSocket->getWebSocketClientState() != WebSocketClient::OPEN) {
-        hk::diag::logLine("Log state: %s", mWebSocket->getStateChar());
+        hk::diag::logLine("Log state: %s", getSocketStateString());
         nn::os::YieldThread();
         nn::os::SleepThread(nn::TimeSpan::FromMilliSeconds(100));
     }
@@ -102,15 +113,49 @@ void ArchipelagoClient::disconnect() {
     sInstance->mWebSocket->closeSocket();
 }
 
-void ArchipelagoClient::sendMessage(std::string msg) {
+const char* ArchipelagoClient::getSocketStateString() {
+    if (!sInstance)
+        return "Not intialized";
+
+    switch (sInstance->mWebSocket->getWebSocketClientState()) {
+    case WebSocketClient::CLOSED:
+        return "WebSocket Closed";
+
+    case WebSocketClient::CONNECTING:
+        return "Web Socket Connecting";
+
+    case WebSocketClient::INIT:
+        return "Web Socket Initializing";
+
+    case WebSocketClient::WAIT:
+        return "WebSocket Waiting";
+
+    case WebSocketClient::RECONNECT:
+        return "WebSocket Reconnecting";
+
+    case WebSocketClient::OPEN:
+        return "WebSocket Open";
+
+    default:
+        return "Unknown State";
+    }
+}
+
+void ArchipelagoClient::sendMessage(string msg) {
     if (!sInstance || !sInstance->mWebSocket || !isSocketOpen())
         return;
 
-    WebSocketDataFrame::WebSocketPerMessageDeflate deflate = sInstance->mPerMessageDeflate ? WebSocketDataFrame::DeflateExtensionEnabled : WebSocketDataFrame::DeflateExtensionDisabled;
-    WebSocketDataFrame df(WebSocketDataFrame::FINAL, deflate, WebSocketDataFrame::MASKED, msg.size(), msg.c_str());
+    sead::ScopedCurrentHeapSetter setter(ArchipelagoSocket::sArchipelagoSocketHeap);
 
-    if (!sInstance->mWebSocket->queueDataFrame(&df))
-        delete &df;
+    // Change WebSocketDataFrame initializer to peroperly set payload data
+    hk::diag::logLine("Sending frame to AP");
+
+    WebSocketDataFrame::WebSocketPerMessageDeflate deflate = sInstance->mPerMessageDeflate ? WebSocketDataFrame::DeflateExtensionEnabled : WebSocketDataFrame::DeflateExtensionDisabled;
+    WebSocketDataFrame* df = new (ArchipelagoSocket::sArchipelagoSocketHeap) WebSocketDataFrame(WebSocketDataFrame::FINAL, deflate, WebSocketDataFrame::MASKED, msg.size(), msg.c_str());
+
+    if (sInstance->mWebSocket->queueDataFrame(df)) {
+        hk::diag::logLine("Data Frame Queue Successful");
+    }
 }
 
 void ArchipelagoClient::update() {
@@ -129,11 +174,10 @@ void ArchipelagoClient::update() {
     // though the ping timer can be reset on packet received since
     // receiving a new packet guarantees the connection is still alive.
     if (sInstance->mPingTimer <= 0) {
-        DataFrameVector ping;
-        WebSocketDataFrame df(WebSocketDataFrame::FINAL,
+        WebSocketDataFrame* df = new WebSocketDataFrame(WebSocketDataFrame::FINAL,
             deflate, WebSocketDataFrame::PING,
-            WebSocketDataFrame::MASKED, 0, &ping);
-        sInstance->mWebSocket->queueDataFrame(&df);
+            WebSocketDataFrame::MASKED, 0);
+        sInstance->mWebSocket->queueDataFrame(df);
         sInstance->mWaitingPong = true;
 
         sInstance->resetPingTimer();
@@ -159,6 +203,7 @@ void ArchipelagoClient::readFunc() {
     hk::diag::logLine("Starting Arhcipelago Client Read Thread.");
 
     if (!mWebSocket->isConnected()) {
+
         hk::diag::logLine("Failed to connect to Archipelago.");
         mWebSocket->signalReset();
         hk::diag::logLine("Archipelago Read Thread ending.");
@@ -166,7 +211,8 @@ void ArchipelagoClient::readFunc() {
     }
 
     hk::diag::logLine("Init working frame.");
-    DataFrameVector* workingFrame = new DataFrameVector(2048);
+    DataFrameVector* workingFrame = new DataFrameVector();
+    workingFrame->reserve(2048);
 
     hk::diag::logLine("Starting frame processor.");
     while (mWebSocket->isOpen()) {
@@ -179,6 +225,14 @@ void ArchipelagoClient::readFunc() {
             // check for pong frames
             if (mWaitingPong && curFrame->getOpcode() == WebSocketDataFrame::PONG)
                 mWaitingPong = false;
+            else if (curFrame->getOpcode() == WebSocketDataFrame::PING) {
+                WebSocketDataFrame::WebSocketPerMessageDeflate deflate = sInstance->mPerMessageDeflate ? WebSocketDataFrame::DeflateExtensionEnabled : WebSocketDataFrame::DeflateExtensionDisabled;
+
+                WebSocketDataFrame* df = new WebSocketDataFrame(WebSocketDataFrame::FINAL,
+                    deflate, WebSocketDataFrame::PONG,
+                    WebSocketDataFrame::MASKED, 0);
+                sInstance->mWebSocket->queueDataFrame(df);
+            }
 
             // Assume frame is Continue since FAIL would have closed the socket already
             // copy current payload data to another working frame
@@ -186,6 +240,10 @@ void ArchipelagoClient::readFunc() {
             // non-fragmented payload since derserialization includes deflate
             // this is necessary.
             if (curFrame->getOpcode() == WebSocketDataFrame::TEXT || curFrame->getOpcode() == WebSocketDataFrame::BINARY || curFrame->getOpcode() == WebSocketDataFrame::CONTINUATION) {
+                // Disable per message deflate if AP sends a non delfate frame
+                if (mPerMessageDeflate && !curFrame->isDeflate()) {
+                    mPerMessageDeflate = false;
+                }
                 hk::diag::logLine("Archipelago Read Thread Current Frame is Data.");
                 // workingFrame.resize(curFrame->getPayloadSize());
                 for (int i = 0; i < curFrame->getPayloadSize(); i++) {
@@ -193,6 +251,7 @@ void ArchipelagoClient::readFunc() {
                     // hk::diag::log("Message Char: ");
                     // hk::diag::log("%s", static_cast<char>(curFrame->getData(i)));
                 }
+                hk::diag::logLine("Got workingFrame cstr of length %d \"%s\"", workingFrame->size(), (const char*)workingFrame->data());
 
                 // Only proceed to callback if callback is not null
                 // and if the fragment is the final one for the message.
@@ -203,12 +262,13 @@ void ArchipelagoClient::readFunc() {
                     for (int i = 0; i < workingFrame->size(); i++) {
                         curFrame->setData(i, workingFrame->at(i));
                     }
+
                     const char* value;
                     int frameSize = 0;
                     if (curFrame->isDeflate())
                         curFrame->decompressPayload();
-                        
-                    value = curFrame->getPayloadCstr();
+
+                    value = (const char*)curFrame->getPayload();
                     frameSize = curFrame->getPayloadSize();
                     hk::diag::logLine("Archipelago Read Thread deserialze complete.");
                     hk::diag::logLine("Payload conetents: %s", value);
@@ -216,6 +276,8 @@ void ArchipelagoClient::readFunc() {
                         mMessageCallback(value, frameSize);
                     }
                     workingFrame->clear();
+
+                    hk::diag::logLine("Archipelago Read Thread Frame Processed.");
                 }
             } else {
                 hk::diag::logLine("Archipelago Read Thread Current Frame not data.");

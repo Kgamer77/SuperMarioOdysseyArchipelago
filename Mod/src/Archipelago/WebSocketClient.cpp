@@ -418,7 +418,20 @@ bool WebSocketClient::send(WebSocketDataFrame* dataFrame) {
         return false;
     }
 
-    DataFrameVector frameData = dataFrame->serialize();
+    DataFrameVector frameData;
+    dataFrame->serialize(frameData);
+
+    // for (int i = 0; i < frameData.size(); i++) {
+    //     hk::diag::logLine("Packet byte %d:", i);
+    //     u8 curByte = frameData.at(i);
+    //     for (int i = 0; i < 8; i++) {
+    //         if (curByte & (1 << (7 - i))) {
+    //             hk::diag::log("1");
+    //         } else {
+    //             hk::diag::log("0");
+    //         }
+    //     }
+    // }
 
     size valsent = 0;
     while (valsent < frameData.size()) {
@@ -441,6 +454,7 @@ bool WebSocketClient::send(WebSocketDataFrame* dataFrame) {
     }
 
     delete dataFrame;
+    hk::diag::logLine("WebSocketClient::send Frame sent successfully.");
     return true;
 }
 
@@ -948,6 +962,9 @@ void WebSocketClient::recvFunc() {
     signalReset();
 }
 
+// Attempts to enqueue DataFrame `frame` into mSendQueue
+// deletes `frame` if the queue is full or TCP socket is not connected.
+// Returns: `True` if sucessful
 bool WebSocketClient::queueDataFrame(WebSocketDataFrame* frame) {
     if (mSockState == SockState::CONNECTED) {
         s64 ptr = reinterpret_cast<s64>(frame);
@@ -955,7 +972,7 @@ bool WebSocketClient::queueDataFrame(WebSocketDataFrame* frame) {
         // (capacity 100) previously leaked the frame silently instead of
         // freeing it, and misreported success to the caller besides.
         if (!mSendQueue.push(ptr, sead::MessageQueue::BlockType::NonBlocking)) {
-            hk::diag::logLine("WebSocketClient::queuePacket: send queue full, dropping packet");
+            hk::diag::logLine("WebSocketClient::queueDataFrame: send queue full, dropping packet");
             delete frame;
             return false;
         }
@@ -964,6 +981,7 @@ bool WebSocketClient::queueDataFrame(WebSocketDataFrame* frame) {
     }
 
     delete frame;
+    hk::diag::logLine("WebSocketClient::queueDataFrame: Frame enqueue failed: Socket not Connected.");
 
     return false;
 }
@@ -999,7 +1017,7 @@ WebSocketDataFrame* WebSocketClient::tryGetFrame() {
         }
     }
 
-    hk::diag::logLine("Get frame failed/");
+    hk::diag::logLine("Get frame failed");
 
     return nullptr;
 }
