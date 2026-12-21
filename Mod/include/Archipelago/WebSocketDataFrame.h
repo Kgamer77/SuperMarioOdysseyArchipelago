@@ -92,7 +92,7 @@ public:
     u64 getPayloadSize() { return mPayloadLength; };
     void setPayload(const DataFrameVector& payload);
     void setPayload(int size);
-    u8* getPayload() { return mPayload; };
+    u8* getPayload() { return mPayload.data(); };
     void setData(int index, u8 data);
     u8 getData(int index);
     void getPayloadCstr(char* cstr);
@@ -115,5 +115,5 @@ private:
     WebSocketMask mIsMask;
     u64 mPayloadLength;
     u32 mMaskingKey;
-    u8* mPayload = nullptr;
+    DataFrameVector mPayload;
 };

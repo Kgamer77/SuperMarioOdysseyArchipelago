@@ -40,7 +40,7 @@ public:
     void startThreads();
 
     // Send http requests. Primarily for upgrading the http socket to a websocket.
-    bool send(const char* httpRequest, u64 size);
+    bool send(const char* httpRequest, int size);
 
     // Send Websocket data frames
     bool send(WebSocketDataFrame* dataFrame);

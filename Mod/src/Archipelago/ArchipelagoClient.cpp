@@ -251,7 +251,7 @@ void ArchipelagoClient::readFunc() {
                     // hk::diag::log("Message Char: ");
                     // hk::diag::log("%s", static_cast<char>(curFrame->getData(i)));
                 }
-                hk::diag::logLine("Got workingFrame cstr of length %d \"%s\"", workingFrame->size(), (const char*)workingFrame->data());
+                // hk::diag::logLine("Got workingFrame cstr of length %d \"%s\"", workingFrame->size(), (const char*)workingFrame->data());
 
                 // Only proceed to callback if callback is not null
                 // and if the fragment is the final one for the message.
@@ -263,7 +263,7 @@ void ArchipelagoClient::readFunc() {
                         curFrame->setData(i, workingFrame->at(i));
                     }
 
-                    const char* value;
+                    string value;
                     int frameSize = 0;
                     if (curFrame->isDeflate())
                         curFrame->decompressPayload();
@@ -271,9 +271,18 @@ void ArchipelagoClient::readFunc() {
                     value = (const char*)curFrame->getPayload();
                     frameSize = curFrame->getPayloadSize();
                     hk::diag::logLine("Archipelago Read Thread deserialze complete.");
-                    hk::diag::logLine("Payload conetents: %s", value);
+                    // hk::diag::logLine("Payload conetents:");
+                    // int slice = 0;
+                    // while (slice < frameSize) {
+                    //     if (slice + 250 < frameSize) {
+                    //         hk::diag::logLine(value.substr(slice, slice + 250).c_str());
+                    //     } else {
+                    //         hk::diag::logLine(value.substr(slice, frameSize - 1).c_str());
+                    //     }
+                    //     slice += 250;
+                    // }
                     if (mMessageCallback) {
-                        mMessageCallback(value, frameSize);
+                        mMessageCallback(value.c_str(), frameSize);
                     }
                     workingFrame->clear();
 

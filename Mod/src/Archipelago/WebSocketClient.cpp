@@ -313,7 +313,7 @@ bool WebSocketClient::exeInit() {
     // Setting state to connected means that the tcp socket is using http(s)
     // to upgrade the conenction to web socket protocol.
     char httpReq[512];
-    u64 reqSize;
+    int reqSize;
 
     reqSize = snprintf(httpReq, sizeof(httpReq),
         "GET /chat HTTP/1.1\r\n"
@@ -372,7 +372,7 @@ void WebSocketClient::startThreads() {
         mSendThread->start();
 }
 
-bool WebSocketClient::send(const char* httpRequest, u64 requestSize) {
+bool WebSocketClient::send(const char* httpRequest, int requestSize) {
     if (mSockState != SockState::CONNECTED) {
         hk::diag::logLine("Unable To Send! Web Socket Not Connected.");
         mSockErrno = socket::GetLastErrno();
@@ -381,7 +381,7 @@ bool WebSocketClient::send(const char* httpRequest, u64 requestSize) {
         return false;
     }
 
-    hk::diag::logLine("Sending Http request.");
+    hk::diag::logLine("Sending Http request of size %d", requestSize);
     size valsent = 0;
     while (valsent < requestSize) {
         s32 result;
@@ -406,6 +406,7 @@ bool WebSocketClient::send(const char* httpRequest, u64 requestSize) {
     }
 
     delete httpRequest;
+    hk::diag::logLine("Http request sent");
     return true;
 }
 
@@ -420,6 +421,7 @@ bool WebSocketClient::send(WebSocketDataFrame* dataFrame) {
 
     DataFrameVector frameData;
     dataFrame->serialize(frameData);
+    hk::diag::logLine("Sending Websocket frame of total size %d", frameData.size());
 
     // for (int i = 0; i < frameData.size(); i++) {
     //     hk::diag::logLine("Packet byte %d:", i);
@@ -743,6 +745,12 @@ bool WebSocketClient::recv() {
 
     extendedSize = frame->getPayloadSize();
     frameData.resize(extendedSize);
+    if (frameData.size() < extendedSize) {
+        hk::diag::logLine("DataFrameVector failed to resize to extended size %d, stopped at %d",
+            extendedSize, frameData.size());
+    }
+    hk::diag::logLine("DataFrameVector resize to extended size %d, size %d",
+        extendedSize, frameData.size());
     valread = 0;
     retries = 0;
     hk::diag::logLine("Frame Header start payload %d", extendedSize);
@@ -797,7 +805,7 @@ bool WebSocketClient::recv() {
             frame->setData(i, frameData.at(i));
             // hk::diag::logLine("Payload Char %s", (const char)frame->getData(i));
         }
-        hk::diag::logLine("Packet set payload success \n %s", (const char*)frame->getPayload());
+        // hk::diag::logLine("Packet set payload success \n %s", (const char*)frame->getPayload());
     }
 
     if (frame->isFail()) {

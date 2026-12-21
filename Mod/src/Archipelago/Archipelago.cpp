@@ -224,11 +224,12 @@ void Archipelago::setDying(bool value) {
 void Archipelago::setMoonRequirements(cJSON* data) {
     const char* kingdoms[] = { "Cap", "Cascade", "Sand", "Wooded", "Lake", "Cloud", "Lost", "Metro", "Seaside",
         "Snow", "Luncheon", "Ruined", "Bowser's", "Moon", "Mushroom", "Dark Side", "Darker Side" };
-
+    hk::diag::logLine("moon reqs slot data");
     for (int i = 0; i < 17; i++) {
         sWorldPayCounts[i] = cJSON_GetObjectItem(data, kingdoms[i])->valueint;
     }
     cJSON_Delete(data);
+    hk::diag::logLine("moon reqs slot data end");
 }
 
 void Archipelago::setShineColors(map<int, int> data) {
@@ -254,6 +255,8 @@ void Archipelago::setCoinValues(cJSON* data) {
 }
 
 void Archipelago::setEntranceBindings(cJSON* data) {
+    hk::diag::logLine("ER slot data");
+
     cJSON* overWorld = cJSON_GetObjectItem(cJSON_GetObjectItem(data, "entrances"), "over_world");
     cJSON* subArea = cJSON_GetObjectItem(cJSON_GetObjectItem(data, "entrances"), "sub_area");
     cJSON* map_idx = NULL;
@@ -273,6 +276,8 @@ void Archipelago::setEntranceBindings(cJSON* data) {
             static_cast<short>(cJSON_GetArrayItem(map_idx, 1)->valueint)
         };
     }
+    hk::diag::logLine("ER slot data end");
+
     cJSON_Delete(data);
 }
 
